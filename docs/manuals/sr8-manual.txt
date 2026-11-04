@@ -1,0 +1,47 @@
+@title SR-8 Remote I/O Module
+@subtitle Sample user manual
+@text This manual describes the SR-8, a made-up remote I/O module that exists only as software in the DriveMate project. It is not based on any real product, and it was written for this project.
+@text Nothing here applies to real I/O modules. Never use this manual to set up real equipment.
+@text Page numbers in this manual are used by the DriveMate helper to show where an answer came from.
+@page
+@h Connecting to the module
+@text The SR-8 uses Modbus TCP. In the DriveMate simulator it listens on this PC at address 127.0.0.1, port 1503, with unit ID 1.
+@text To connect, start the simulator, pick SR-8 remote I/O module under Device in DriveMate, set the port to 1503, and press Connect.
+@text If the app says the device does not look like the selected type, check the port. Port 1502 is the SD-100 servo drive, not the SR-8.
+@h What the SR-8 has
+@text The SR-8 has four digital inputs, four digital outputs and two analog inputs. A digital signal is either on or off. An analog signal can be any value in a range, which here is 0 to 10 volts.
+@text The SR-8 keeps every channel in its own register. It does not use Modbus coils or discrete inputs.
+@page
+@h Digital inputs
+@text Inputs are read-only, at input register addresses 1 to 4. 0 means off and 1 means on.
+@text Input 1, address 1. Blinks once a second, like a pulse from a sensor.
+@text Input 2, address 2. Wired back from Output 1, so it follows Output 1.
+@text Input 3, address 3. Flipped by pressing the 3 key in the simulator window, like a person pressing a switch.
+@text Input 4, address 4. Comes on once Analog 2 goes above 5 volts.
+@h Digital outputs
+@text Outputs are holding registers at addresses 0 to 3. Write 1 to switch one on and 0 to switch it off. Output 1 is address 0, Output 2 is address 1, Output 3 is address 2 and Output 4 is address 3.
+@text Output 1 drives Input 2. Output 2 makes Analog 2 rise.
+@page
+@h Analog inputs
+@text Analog values are input registers, stored one hundred times larger than the value in volts, so 2.50 V is stored as 250.
+@text Analog 1, address 5. A slow wave with fast ripple on top. The ripple can be smoothed with the Analog 1 filter setting.
+@text Analog 2, address 6. Rises slowly while Output 2 is on, and falls slowly while it is off.
+@h Analog 1 filter
+@text Analog 1 filter, holding register address 11. 0 to 5000 ms, default 0, which means no filtering. A longer time gives a smoother signal, but it responds more slowly to real changes.
+@page
+@h Watchdog
+@text The watchdog turns all outputs off if the module hears nothing from the controller for too long. If a cable is cut, nothing can send a message to switch outputs off, so the module does it by itself.
+@text Watchdog time, holding register address 10. 0 to 60000 ms, default 2000 ms. Setting it to 0 turns the watchdog off.
+@text Status, input register address 0. 0 means OK and 1 means the watchdog has tripped.
+@h Watchdog tripped
+@text Meaning: the module heard nothing for longer than the Watchdog time, so it turned all outputs off.
+@text Cause: the connection was lost, or the app was disconnected. Disconnecting always trips the watchdog after the Watchdog time has passed. This is normal.
+@text How to fix it: connect again, then set Watchdog reset to 1, at holding register address 12. Outputs stay off after the reset, so switch on the ones you need. While the watchdog is tripped, writes to outputs are ignored.
+@page
+@h Common problems
+@text An output will not switch on. Check whether Status shows Watchdog tripped. If it does, reset the watchdog first.
+@text Input 2 does not come on. It follows Output 1, so check that Output 1 is on.
+@text Input 4 does not come on. Output 2 must stay on long enough for Analog 2 to pass 5 volts, which takes a few seconds.
+@text Analog 1 looks noisy on the graph. Set Analog 1 filter to a longer time, such as 1000 ms.
+@h Saving and loading setups
+@text A setup holds Watchdog time and Analog 1 filter. It never holds outputs, so loading a setup cannot switch anything on. A setup can be loaded at any time.

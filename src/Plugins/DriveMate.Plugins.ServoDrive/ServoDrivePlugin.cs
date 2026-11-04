@@ -1,3 +1,4 @@
+using System.IO;
 using DriveMate.Contracts;
 
 namespace DriveMate.Plugins.ServoDrive;
@@ -16,6 +17,9 @@ public sealed class ServoDrivePlugin : IDevicePlugin
     public string ScreenTitle => "Drive overview";
 
     public object CreateScreen(IDeviceSession session) => new ServoScreen(session);
+
+    public string? ManualPath =>
+        Path.Combine(Path.GetDirectoryName(typeof(ServoDrivePlugin).Assembly.Location)!, "manual.pdf");
 
     public string? WhyNotSafeToApplySetup(IReadOnlyDictionary<string, double> latestValues)
     {

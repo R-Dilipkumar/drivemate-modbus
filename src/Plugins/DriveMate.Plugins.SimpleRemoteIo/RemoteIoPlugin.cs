@@ -1,3 +1,4 @@
+using System.IO;
 using DriveMate.Contracts;
 
 namespace DriveMate.Plugins.SimpleRemoteIo;
@@ -16,6 +17,9 @@ public sealed class RemoteIoPlugin : IDevicePlugin
     public string ScreenTitle => "I/O panel";
 
     public object CreateScreen(IDeviceSession session) => new RemoteIoScreen(session);
+
+    public string? ManualPath =>
+        Path.Combine(Path.GetDirectoryName(typeof(RemoteIoPlugin).Assembly.Location)!, "manual.pdf");
 
     /// <summary>
     /// Always safe here: a setup only changes the watchdog time and filter, never an output.

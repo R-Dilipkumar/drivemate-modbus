@@ -182,6 +182,7 @@ public class PluginTests
     [InlineData("DriveMate.Contracts")]
     [InlineData("DriveMate.Data")]
     [InlineData("DriveMate.Api")]
+    [InlineData("DriveMate.Assistant")]
     public void Main_app_source_never_mentions_a_device_type(string project)
     {
         string folder = Path.Combine(TestPlugins.RepoRoot, "src", project);

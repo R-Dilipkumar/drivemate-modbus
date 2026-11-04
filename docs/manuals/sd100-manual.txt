@@ -1,0 +1,74 @@
+@title SD-100 Servo Drive
+@subtitle Sample user manual
+@text This manual describes the SD-100, a made-up servo drive that exists only as software in the DriveMate project. It is not based on any real product, and it was written for this project.
+@text Nothing here applies to real servo drives. Never use this manual to set up real equipment.
+@text Page numbers in this manual are used by the DriveMate helper to show where an answer came from.
+@page
+@h About this manual
+@text This manual covers connecting to the SD-100, its settings, its live values, how to set it up for the first time, what its faults mean and how to fix them, and how setups are saved.
+@text Connecting to the drive is on page 3. Settings are on page 4. Live values are on page 5. First-time setup is on page 6. Faults are on page 7. Common problems are on page 8. Saving and loading setups, and the drive's limits, are on page 9.
+@h Words used in this manual
+@text Enable means the motor is allowed to run. Target speed is the speed you ask for. Actual speed is the speed the motor is really turning at. A fault is a problem that makes the drive stop the motor by itself. A ramp is the gradual change of speed from one value to another.
+@page
+@h Connecting to the drive
+@text The SD-100 uses Modbus TCP. In the DriveMate simulator it listens on this PC at address 127.0.0.1, port 1502, with unit ID 1.
+@text To connect, start the simulator, pick SD-100 servo drive under Device in DriveMate, make sure the port is 1502, and press Connect.
+@h If the connection fails
+@text If the app says the device could not be reached, check that the simulator is running and that the port is correct.
+@text If the app says the device does not look like the selected type, a different device is using that port. Port 1503 is the SR-8 remote I/O module, not the SD-100.
+@h Modbus security
+@text Modbus TCP has no password and no encryption. Anyone who can reach the port can change settings. For this reason the simulator only accepts connections from the same PC.
+@page
+@h Settings
+@text Settings are stored in holding registers, which can be read and written. Each value below gives the register address, the allowed range and the value at start-up.
+@text Enable, address 100. 0 or 1, default 0. Writing 1 powers the motor. A fault clears Enable back to 0.
+@text Target speed, address 101. -3000 to 3000 rpm, default 0. The speed to run at. A negative value runs the motor in reverse.
+@text Fault reset, address 102. Write 1 to clear a fault. It always reads back as 0.
+@text Maximum speed, address 110. 100 to 3000 rpm, default 3000. The motor never runs faster than this, even if Target speed is higher.
+@text Acceleration time, address 111. 10 to 5000 ms, default 500 ms. The time to go from 0 to 3000 rpm. Shorter times need more current.
+@text Deceleration time, address 112. 10 to 5000 ms, default 500 ms. The time to go from 3000 to 0 rpm.
+@text Current limit, address 113. 1.0 to 20.0 A in steps of 0.1 A, default 10.0 A. It is stored as a whole number ten times larger, so 7.5 A is stored as 75. If motor current goes above this limit, the drive stops with fault F004.
+@page
+@h Live values
+@text Live values are stored in input registers, which can only be read.
+@text Status, address 0. 0 means disabled, 1 means running and 2 means fault.
+@text Actual speed, address 1, in rpm. It is a signed number, so reverse speeds are negative.
+@text Motor current, address 2. It is stored ten times larger than the value in amps.
+@text Drive temperature, address 3. It is stored ten times larger than the value in degrees Celsius. At start-up it reads 25.0 degrees Celsius.
+@text Active fault, address 4. 0 means no fault, 2 means F002 and 4 means F004.
+@text Position, addresses 5 and 6. It counts 10,000 for each turn of the motor. It uses two registers, with the high half first. Past its 32-bit limit it wraps around to the lowest value and keeps counting.
+@page
+@h First-time setup
+@text Follow these steps in order when setting up the SD-100 for the first time.
+@text Step 1. Connect to the drive, and check that Status shows Disabled and Active fault shows None.
+@text Step 2. Set Current limit. Start with a low value and raise it only if needed.
+@text Step 3. Set Maximum speed to the highest speed the machine should ever reach.
+@text Step 4. Set Acceleration time and Deceleration time. Start with long times such as 2000 ms, because short times draw more current.
+@text Step 5. Set a low Target speed such as 100 rpm, then set Enable to 1. Check that Actual speed climbs to the target.
+@text Step 6. Raise Target speed in small steps, and watch Motor current on the graph. Each time the motor speeds up, current rises briefly and then settles.
+@text Step 7. Set Enable to 0, then save the setup so that it can be restored later.
+@page
+@h Fault F002: Overheating
+@text Meaning: the drive temperature went above 85 degrees Celsius, so the drive stopped the motor.
+@text Cause: the drive has been carrying a high current for a long time. Temperature rises with the square of the current.
+@text How to fix it: let the drive cool, reduce the load or the current, and then set Fault reset to 1. After that, set Enable to 1 to run again.
+@h Fault F004: Overcurrent
+@text Meaning: motor current went above the Current limit setting, so the drive stopped the motor.
+@text Cause: the most common cause is an Acceleration time that is too short, because speeding up quickly needs more current. A Current limit that is set too low can also cause it.
+@text How to fix it: make Acceleration time longer, or raise Current limit. Then set Fault reset to 1, and set Enable to 1 to run again.
+@h After any fault
+@text A fault sets Enable back to 0, and the motor slows to a stop using the Deceleration time. Clearing a fault does not restart the motor, so it can never start by surprise. You must set Enable to 1 again yourself. While a fault is active, writes to Enable are ignored.
+@page
+@h Common problems
+@text The motor does not start. Check that Enable is 1 and that Target speed is not 0. If Status shows Fault, clear the fault first.
+@text The motor runs slower than Target speed. Check Maximum speed, because the motor never runs faster than this setting.
+@text Speed changes too slowly. Make Acceleration time or Deceleration time shorter, but watch for fault F004.
+@text A write is refused as out of range. Every setting has limits, which are listed on page 4. The value must be inside them.
+@text A value such as 5.55 A is refused. Current limit is stored in steps of 0.1 A, so use a value such as 5.5 A or 5.6 A.
+@text The app reports that it wrote a value but the device reports another. This happens when writing Enable while a fault is active, because the drive ignores it. Clear the fault first.
+@page
+@h Saving and loading setups
+@text A setup holds Maximum speed, Acceleration time, Deceleration time and Current limit. It never holds Enable, Target speed or Fault reset, so loading a setup cannot start the motor.
+@text The drive refuses a setup while it is running. Set Enable to 0 first, then load the setup.
+@h Limits of the SD-100
+@text Rated speed is 3000 rpm. The highest allowed current limit is 20.0 A. The SD-100 has one motor output and no other connections, and all control is through Modbus TCP.

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/DriveMate.Api/DriveMate.Api.csproj" />
     <Project Path="src/DriveMate.App/DriveMate.App.csproj" />
+    <Project Path="src/DriveMate.Assistant/DriveMate.Assistant.csproj" />
     <Project Path="src/DriveMate.Connection/DriveMate.Connection.csproj" />
     <Project Path="src/DriveMate.Contracts/DriveMate.Contracts.csproj" />
     <Project Path="src/DriveMate.Core/DriveMate.Core.csproj" />
@@ -14,5 +15,9 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DriveMate.Tests/DriveMate.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DriveMate.HelperEval/DriveMate.HelperEval.csproj" />
+    <Project Path="tools/DriveMate.ManualBuilder/DriveMate.ManualBuilder.csproj" />
   </Folder>
 </Solution>

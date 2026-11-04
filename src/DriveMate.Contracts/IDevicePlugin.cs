@@ -30,6 +30,9 @@ public interface IDevicePlugin
     /// or null when it is safe.
     /// </summary>
     string? WhyNotSafeToApplySetup(IReadOnlyDictionary<string, double> latestValues);
+
+    /// <summary>The full path of this device's PDF manual, or null if it has none.</summary>
+    string? ManualPath { get; }
 }
 
 /// <summary>What the main app gives a plugin's screen: updates to read, and a safe way to write.</summary>

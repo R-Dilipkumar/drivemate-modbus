@@ -2,4 +2,9 @@
 
   <!-- All plugin settings come from ..\Directory.Build.props. -->
 
+  <ItemGroup>
+    <!-- Made from docs/manuals/sr8-manual.txt by tools/DriveMate.ManualBuilder. -->
+    <Content Include="manual.pdf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
