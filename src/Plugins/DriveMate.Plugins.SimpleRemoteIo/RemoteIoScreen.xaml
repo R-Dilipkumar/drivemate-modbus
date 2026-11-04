@@ -1,0 +1,75 @@
+<UserControl x:Class="DriveMate.Plugins.SimpleRemoteIo.RemoteIoScreen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontSize="13">
+    <!-- This XAML only uses WPF itself and this plugin's own code, as the plugin rule requires. -->
+    <StackPanel Margin="16" Width="640" HorizontalAlignment="Left">
+        <TextBlock Text="SR-8 remote I/O module" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock Text="A made-up module, running only as software." Foreground="#5A6470" Margin="0,2,0,12"/>
+
+        <Border x:Name="StateBadge" Background="#5A6470" CornerRadius="4" Padding="14,6" HorizontalAlignment="Left">
+            <TextBlock x:Name="StateText" Text="NOT CONNECTED" Foreground="White" FontWeight="SemiBold" FontSize="15"/>
+        </Border>
+
+        <Border x:Name="WatchdogPanel" Visibility="Collapsed" Background="#FDECEA" BorderBrush="#B3261E" BorderThickness="1"
+                CornerRadius="4" Padding="12" Margin="0,10,0,0">
+            <DockPanel>
+                <Button x:Name="ResetButton" DockPanel.Dock="Right" Content="Reset watchdog" Padding="12,4" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Click="OnResetClick"/>
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="The module heard nothing for longer than the watchdog time, so it turned all outputs off. Reset it, then switch outputs on again."/>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Text="Digital inputs" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <UniformGrid Columns="4">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="InputLamp1" Width="16" Height="16" Fill="#D5DAE0"/>
+                <TextBlock x:Name="InputText1" Text="Input 1: -" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="InputLamp2" Width="16" Height="16" Fill="#D5DAE0"/>
+                <TextBlock x:Name="InputText2" Text="Input 2: -" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="InputLamp3" Width="16" Height="16" Fill="#D5DAE0"/>
+                <TextBlock x:Name="InputText3" Text="Input 3: -" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="InputLamp4" Width="16" Height="16" Fill="#D5DAE0"/>
+                <TextBlock x:Name="InputText4" Text="Input 4: -" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </UniformGrid>
+
+        <TextBlock Text="Digital outputs" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <UniformGrid Columns="4">
+            <ToggleButton x:Name="OutputButton1" Content="Output 1" Margin="0,0,8,0" Padding="0,5" IsEnabled="False" Checked="OnOutputChanged" Unchecked="OnOutputChanged"/>
+            <ToggleButton x:Name="OutputButton2" Content="Output 2" Margin="0,0,8,0" Padding="0,5" IsEnabled="False" Checked="OnOutputChanged" Unchecked="OnOutputChanged"/>
+            <ToggleButton x:Name="OutputButton3" Content="Output 3" Margin="0,0,8,0" Padding="0,5" IsEnabled="False" Checked="OnOutputChanged" Unchecked="OnOutputChanged"/>
+            <ToggleButton x:Name="OutputButton4" Content="Output 4" Margin="0,0,8,0" Padding="0,5" IsEnabled="False" Checked="OnOutputChanged" Unchecked="OnOutputChanged"/>
+        </UniformGrid>
+
+        <TextBlock Text="Analog inputs" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="Analog 1" VerticalAlignment="Center" Margin="0,0,0,6"/>
+            <ProgressBar x:Name="Analog1Bar" Grid.Column="1" Height="16" Minimum="0" Maximum="10" Margin="0,0,0,6"
+                         AutomationProperties.Name="Analog 1"/>
+            <TextBlock x:Name="Analog1Text" Grid.Column="2" Text="-" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,0,6"/>
+            <TextBlock Grid.Row="1" Text="Analog 2" VerticalAlignment="Center"/>
+            <ProgressBar x:Name="Analog2Bar" Grid.Row="1" Grid.Column="1" Height="16" Minimum="0" Maximum="10"
+                         AutomationProperties.Name="Analog 2"/>
+            <TextBlock x:Name="Analog2Text" Grid.Row="1" Grid.Column="2" Text="-" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </Grid>
+
+        <TextBlock x:Name="ActionError" Foreground="#B3261E" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    </StackPanel>
+</UserControl>

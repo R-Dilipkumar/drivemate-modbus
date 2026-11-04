@@ -1,14 +1,20 @@
 using DriveMate.Simulator;
 
-const int DefaultPort = 1502; // The standard Modbus port, 502, is left free for real devices.
+// The standard Modbus port, 502, is left free for real devices.
+const int DefaultServoPort = 1502;
+const int DefaultRemoteIoPort = 1503;
 
-int port = args.Length > 0 ? int.Parse(args[0]) : DefaultPort;
+int servoPort = args.Length > 0 ? int.Parse(args[0]) : DefaultServoPort;
+int remoteIoPort = args.Length > 1 ? int.Parse(args[1]) : DefaultRemoteIoPort;
 
 var servo = new SimulatedServo();
-await using var server = new SimulatorServer(servo, port);
+var remoteIo = new SimulatedRemoteIo();
+await using var servoServer = new SimulatorServer(servo, servoPort);
+await using var remoteIoServer = new SimulatorServer(remoteIo, remoteIoPort);
 
-Console.WriteLine("DriveMate simulator: a software-only SD-100 servo drive (a made-up device).");
-Console.WriteLine($"Listening on 127.0.0.1:{server.Port}, unit ID 1. No real hardware is involved.");
+Console.WriteLine("DriveMate simulator: made-up devices that exist only as software. No real hardware is involved.");
+Console.WriteLine($"  SD-100 servo drive:     127.0.0.1:{servoServer.Port}, unit ID 1");
+Console.WriteLine($"  SR-8 remote I/O module: 127.0.0.1:{remoteIoServer.Port}, unit ID 1");
 
 if (Console.IsInputRedirected)
 {
@@ -16,7 +22,7 @@ if (Console.IsInputRedirected)
     await Task.Delay(Timeout.Infinite);
 }
 
-Console.WriteLine("Keys: 4 = force fault F004, 2 = force fault F002, Q = quit.");
+Console.WriteLine("Keys: 4 = force servo fault F004, 2 = force servo fault F002, 3 = flip I/O Input 3, Q = quit.");
 while (true)
 {
     switch (Console.ReadKey(intercept: true).Key)
@@ -28,6 +34,9 @@ while (true)
         case ConsoleKey.D2:
             servo.InjectFault(SimulatedServo.FaultOverheating);
             Console.WriteLine("Forced fault F002 (overheating).");
+            break;
+        case ConsoleKey.D3:
+            Console.WriteLine($"Input 3 is now {(remoteIo.FlipInput3() ? "on" : "off")}.");
             break;
         case ConsoleKey.Q:
             return;

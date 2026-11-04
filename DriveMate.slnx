@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/DriveMate.Plugins.ServoDrive/DriveMate.Plugins.ServoDrive.csproj" />
+    <Project Path="src/Plugins/DriveMate.Plugins.SimpleRemoteIo/DriveMate.Plugins.SimpleRemoteIo.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DriveMate.Tests/DriveMate.Tests.csproj" />

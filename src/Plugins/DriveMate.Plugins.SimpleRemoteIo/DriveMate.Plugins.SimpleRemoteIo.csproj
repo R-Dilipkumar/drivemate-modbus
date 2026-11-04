@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- All plugin settings come from ..\Directory.Build.props. -->
+
+</Project>

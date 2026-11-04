@@ -357,6 +357,45 @@ public sealed class MainViewModelTests
     });
 
     [Fact]
+    public void Picking_the_other_plugin_rebuilds_everything_from_its_data() => RunOnUiThread(async () =>
+    {
+        var io = new SimulatedRemoteIo();
+        await using var server = new SimulatorServer(io, runClock: false);
+        using var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs()) { PortText = server.Port.ToString() };
+
+        viewModel.SelectedPlugin = TestPlugins.RemoteIo;
+
+        Assert.Equal("I/O panel", viewModel.PluginScreenTitle);
+        Assert.NotNull(viewModel.PluginScreen);
+        Assert.Equal(["analog_1", "analog_2"], viewModel.GraphChoices.Select(p => p.Id));
+        Assert.Contains(viewModel.Settings, r => r.Definition.Id == "watchdog_time");
+
+        await viewModel.ConnectCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsConnected);
+        Assert.Equal("OK", viewModel.LiveValues.Single(r => r.Definition.Id == "status").ValueText);
+        Assert.Equal("Off", viewModel.LiveValues.Single(r => r.Definition.Id == "input_3").ValueText);
+
+        io.FlipInput3();
+        await WaitUntilAsync(
+            () => viewModel.LiveValues.Single(r => r.Definition.Id == "input_3").ValueText == "On",
+            "the input change reaches the screen");
+    });
+
+    [Fact]
+    public void Connecting_the_servo_plugin_to_the_io_module_is_reported() => RunOnUiThread(async () =>
+    {
+        await using var server = new SimulatorServer(new SimulatedRemoteIo(), runClock: false);
+        using var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs()) { PortText = server.Port.ToString() };
+        viewModel.SelectedPlugin = TestPlugins.Servo;
+
+        await viewModel.ConnectCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.IsConnected);
+        Assert.Contains("doesn't look like", viewModel.StatusMessage);
+    });
+
+    [Fact]
     public void Bad_port_and_unit_id_are_refused_before_connecting() => RunOnUiThread(async () =>
     {
         using var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs());

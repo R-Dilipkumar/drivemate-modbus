@@ -33,20 +33,23 @@ Invoke-Checked 'Publishing the simulator' {
 }
 
 # A zip that looks fine but can't work must fail here, not on someone's PC.
-$required = @(
-    'DriveMate.App.exe',
-    'plugins\DriveMate.Plugins.ServoDrive\DriveMate.Plugins.ServoDrive.dll',
-    'simulator\DriveMate.Simulator.exe'
-)
-foreach ($file in $required) {
+foreach ($file in 'DriveMate.App.exe', 'simulator\DriveMate.Simulator.exe') {
     if (-not (Test-Path (Join-Path $output $file))) {
         throw "The published output is missing $file."
     }
 }
 
-$forbidden = Join-Path $output 'plugins\DriveMate.Plugins.ServoDrive\DriveMate.Contracts.dll'
-if (Test-Path $forbidden) {
-    throw 'The plugin carries its own DriveMate.Contracts.dll, so the app could not recognise it.'
+# Every plugin in the source must arrive in the zip, in the form the app can load.
+$pluginNames = Get-ChildItem (Join-Path $root 'src\Plugins') -Directory | Select-Object -ExpandProperty Name
+foreach ($name in $pluginNames) {
+    $folder = Join-Path $output "plugins\$name"
+    if (-not (Test-Path (Join-Path $folder "$name.dll"))) {
+        throw "The published output is missing the $name plugin."
+    }
+
+    if (Test-Path (Join-Path $folder 'DriveMate.Contracts.dll')) {
+        throw "$name carries its own DriveMate.Contracts.dll, so the app could not recognise it."
+    }
 }
 
 Copy-Item (Join-Path $root 'LICENSE') $output

@@ -10,6 +10,7 @@ namespace DriveMate.Tests;
 internal static class TestPlugins
 {
     private const string ServoTypeId = "sample.servo.sd100";
+    private const string RemoteIoTypeId = "sample.io.sr8";
 
     private static readonly Lazy<PluginLoadResult> Loaded = new(() => PluginLoader.LoadFrom(FindPluginsFolder()));
 
@@ -17,9 +18,29 @@ internal static class TestPlugins
 
     public static IDevicePlugin Servo => All.Plugins.Single(p => p.DeviceTypeId == ServoTypeId);
 
+    public static IDevicePlugin RemoteIo => All.Plugins.Single(p => p.DeviceTypeId == RemoteIoTypeId);
+
+    public static ParameterDefinition RemoteIoSetting(string id) => RemoteIo.Settings.Single(p => p.Id == id);
+
+    public static ParameterDefinition RemoteIoLiveValue(string id) => RemoteIo.LiveValues.Single(p => p.Id == id);
+
     public static ParameterDefinition ServoSetting(string id) => Servo.Settings.Single(p => p.Id == id);
 
     public static ParameterDefinition ServoLiveValue(string id) => Servo.LiveValues.Single(p => p.Id == id);
+
+    public static string RepoRoot
+    {
+        get
+        {
+            DirectoryInfo? root = new(AppContext.BaseDirectory);
+            while (root is not null && !File.Exists(Path.Combine(root.FullName, "DriveMate.slnx")))
+            {
+                root = root.Parent;
+            }
+
+            return root?.FullName ?? throw new DirectoryNotFoundException($"Couldn't find the repo root above {AppContext.BaseDirectory}.");
+        }
+    }
 
     /// <summary>Plugins build into the app's output folder, under the same configuration as these tests.</summary>
     private static string FindPluginsFolder()
@@ -28,17 +49,6 @@ internal static class TestPlugins
         string targetFramework = testOutput.Name;
         string configuration = testOutput.Parent!.Name;
 
-        DirectoryInfo? root = testOutput;
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DriveMate.slnx")))
-        {
-            root = root.Parent;
-        }
-
-        if (root is null)
-        {
-            throw new DirectoryNotFoundException($"Couldn't find the repo root above {testOutput.FullName}.");
-        }
-
-        return Path.Combine(root.FullName, "src", "DriveMate.App", "bin", configuration, targetFramework, "plugins");
+        return Path.Combine(RepoRoot, "src", "DriveMate.App", "bin", configuration, targetFramework, "plugins");
     }
 }
