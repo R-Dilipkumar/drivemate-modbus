@@ -39,19 +39,20 @@ public sealed class LlamaAnswerModel : IAnswerModel, IDisposable
         CancellationToken cancellationToken,
         Func<string, string, string>? promptLayout = null)
     {
-        var parameters = new ModelParams(path)
-        {
-            ContextSize = ContextTokens,
-        };
-
         try
         {
+            // Even creating these settings calls the native library, so it can fail here too.
+            var parameters = new ModelParams(path)
+            {
+                ContextSize = ContextTokens,
+            };
+
             LLamaWeights weights = await LLamaWeights.LoadFromFileAsync(parameters, cancellationToken).ConfigureAwait(false);
             return new LlamaAnswerModel(weights, parameters, promptLayout);
         }
-        catch (RuntimeError ex)
+        catch (Exception ex) when (IsLibraryFailure(ex))
         {
-            throw new ModelFailedException($"could not load {Path.GetFileName(path)}", ex);
+            throw new ModelFailedException($"could not load {Path.GetFileName(path)}, or the AI library couldn't start on this PC", ex);
         }
     }
 
@@ -83,7 +84,7 @@ public sealed class LlamaAnswerModel : IAnswerModel, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             return reply.ToString();
         }
-        catch (RuntimeError ex)
+        catch (Exception ex) when (IsLibraryFailure(ex))
         {
             throw new ModelFailedException(ex.Message, ex);
         }
@@ -94,6 +95,10 @@ public sealed class LlamaAnswerModel : IAnswerModel, IDisposable
     }
 
     public void Dispose() => _weights.Dispose();
+
+    // What a missing or unusable native library looks like. The search must keep working if this happens.
+    private static bool IsLibraryFailure(Exception ex) =>
+        ex is RuntimeError or TypeInitializationException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException;
 
     // Each model expects its conversation laid out in its own way. The model file names the layout.
     private string LayOutFromModelFile(string instructions, string question)

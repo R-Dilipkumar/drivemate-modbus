@@ -223,6 +223,7 @@ There are two question sets, both written before any of them was run. The search
 
 - **Only tested on these manuals.** They're short, simple text PDFs that we wrote, and we wrote the questions too. Tables, pictures, columns and real manuals are untested, so these results don't predict how it would do on them.
 - **Scanned manuals can't be read.** The helper says so and doesn't try.
+- **If the model or AI library can't load,** the helper says so and still shows the closest parts of the manual. This was tested with a damaged model file and with the library removed.
 - **No internet use seen.** The model is a file on your PC. While it answered two questions in the recorded run, the only network address the app used was this PC's own (`127.0.0.1`), checked repeatedly during each answer with `Get-NetTCPConnection`. That's a check on one PC, not a full audit. Downloading the model does need the internet.
 - **Processor only.** This keeps it working on PCs without a suitable graphics card. In one test on the RTX 2050 it took about 2 seconds per answer, but the app doesn't use a graphics card.
 - **Stop.** The screen stops at once, but the model finishes reading the prompt in the background, so the next answer can take longer. It took 27 seconds in one test.
