@@ -85,7 +85,7 @@ Here the search can't rule the question out, so it reaches the AI model, and the
 1. Download `DriveMate-win-x64.zip` from the [latest release](https://github.com/R-Dilipkumar/drivemate-modbus/releases/latest). It's about 130 MB and includes .NET, so there's nothing else to install. It's made for 64-bit Windows 10 version 2004 or later.
 2. Unzip it and start `simulator\DriveMate.Simulator.exe`.
 3. Start `DriveMate.App.exe`.
-4. For written answers from the helper, also download the 2.4 GB AI model by running `get-model.ps1` from the same folder. See [Offline helper](#offline-helper-1).
+4. For written answers from the helper, also download the 2.4 GB AI model by running `get-model.ps1` from the same folder. See [Ask the helper](#ask-the-helper).
 
 The app isn't signed, so Windows may warn you before it runs. The zip has only been run on one Windows 11 PC so far.
 
@@ -171,7 +171,7 @@ In the simulator window, pressing `4` or `2` forces servo fault F004 or F002, `3
 curl http://127.0.0.1:5780/api/faults/summary
 ```
 
-### Offline helper
+### Ask the helper
 
 Without the AI model, the helper still finds and shows the right parts of the manual. To get written answers too, download the model once. It's about 2.4 GB, and the script checks the file's hash before using it:
 
