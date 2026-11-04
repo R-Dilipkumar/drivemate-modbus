@@ -111,10 +111,10 @@ DriveMate.App ──> DriveMate.Core ──> DriveMate.Connection ──> DriveM
 The remote I/O module was added this way, in one commit that changed no files in the main app, Core, Connection or Contracts. To check it yourself:
 
 ```bash
-git log --stat --format=%s -1 --grep="remote I/O module" -- src/DriveMate.App src/DriveMate.Core src/DriveMate.Connection src/DriveMate.Contracts
+git show --stat --format=%s 50db4b9 -- src/DriveMate.App src/DriveMate.Core src/DriveMate.Connection src/DriveMate.Contracts
 ```
 
-That prints nothing, because the commit touched none of those folders. Tests also fail if the main app ever references a plugin or mentions a device type in its source code.
+That prints only the commit's title, with no files listed, because it touched none of those folders. Preparing for it took one earlier commit, which made the simulator able to host any device and fixed what happens when you connect to the wrong one. Tests also fail if the main app ever references a plugin or mentions a device type in its source code.
 
 ### Rule for plugin screens
 

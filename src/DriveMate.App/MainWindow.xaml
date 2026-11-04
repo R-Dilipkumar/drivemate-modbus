@@ -64,7 +64,7 @@
                            Text="Simulated devices only."/>
                 <StackPanel Orientation="Horizontal">
                     <Label Target="{Binding ElementName=DeviceBox}" Content="De_vice" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="DeviceBox" Width="230" VerticalContentAlignment="Center"
+                    <ComboBox x:Name="DeviceBox" Width="260" VerticalContentAlignment="Center"
                               ItemsSource="{Binding Plugins}" SelectedItem="{Binding SelectedPlugin}"
                               DisplayMemberPath="DisplayName" IsEnabled="{Binding IsDisconnected}">
                         <ComboBox.ItemContainerStyle>
