@@ -6,7 +6,7 @@ using NModbus;
 namespace DriveMate.Simulator;
 
 /// <summary>
-/// Makes a <see cref="SimulatedServo"/> reachable over real Modbus TCP.
+/// Makes a simulated device reachable over real Modbus TCP.
 /// It listens on this PC only, because Modbus has no login or security of its own.
 /// </summary>
 public sealed class SimulatorServer : IAsyncDisposable
@@ -22,7 +22,7 @@ public sealed class SimulatorServer : IAsyncDisposable
 
     /// <param name="port">Port to listen on. 0 lets Windows pick a free one, which tests use.</param>
     /// <param name="runClock">False leaves time to the caller, so tests get repeatable results.</param>
-    public SimulatorServer(SimulatedServo servo, int port = 0, byte unitId = 1, bool runClock = true)
+    public SimulatorServer(ISimulatedDevice device, int port = 0, byte unitId = 1, bool runClock = true)
     {
         _listener = new TcpListener(IPAddress.Loopback, port);
         _listener.Start();
@@ -30,15 +30,15 @@ public sealed class SimulatorServer : IAsyncDisposable
 
         var factory = new ModbusFactory();
         _network = factory.CreateSlaveNetwork(_listener);
-        _network.AddSlave(factory.CreateSlave(unitId, new ServoDataStore(servo)));
+        _network.AddSlave(factory.CreateSlave(unitId, new DeviceDataStore(device)));
 
         _listenTask = _network.ListenAsync(_stop.Token);
-        _clockTask = runClock ? RunClockAsync(servo, _stop.Token) : Task.CompletedTask;
+        _clockTask = runClock ? RunClockAsync(device, _stop.Token) : Task.CompletedTask;
     }
 
     public int Port { get; }
 
-    private static async Task RunClockAsync(SimulatedServo servo, CancellationToken stop)
+    private static async Task RunClockAsync(ISimulatedDevice device, CancellationToken stop)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(ClockTickMs));
         long lastTick = Stopwatch.GetTimestamp();
@@ -46,7 +46,7 @@ public sealed class SimulatorServer : IAsyncDisposable
         {
             while (await timer.WaitForNextTickAsync(stop))
             {
-                servo.Step(Stopwatch.GetElapsedTime(lastTick).TotalSeconds);
+                device.Step(Stopwatch.GetElapsedTime(lastTick).TotalSeconds);
                 lastTick = Stopwatch.GetTimestamp();
             }
         }

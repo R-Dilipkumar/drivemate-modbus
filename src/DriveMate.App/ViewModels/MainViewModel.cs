@@ -206,6 +206,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _refreshTimer.Start();
             ShowStatus($"Connected to {Host}:{port}, unit {unitId}.", isError: false);
         }
+        catch (DeviceCommunicationException ex) when (ex.DeviceRefused)
+        {
+            // Something answered but refused these registers, so it's probably a different device type.
+            // Staying "connected" with nothing refreshing would look live when it isn't.
+            _connection.Disconnect();
+            MarkDisconnected();
+            ShowStatus($"{Host}:{port} answered, but it doesn't look like a {SelectedPlugin!.DisplayName}. {ex.Message}", isError: true);
+        }
         catch (DeviceCommunicationException ex)
         {
             OnCommunicationFailed(ex);

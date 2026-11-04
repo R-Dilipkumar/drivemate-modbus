@@ -1,18 +1,10 @@
 namespace DriveMate.Simulator;
 
-/// <summary>Why a register request was refused. The server turns this into a Modbus error.</summary>
-public enum RegisterError
-{
-    None,
-    NoSuchRegister,
-    ValueNotAllowed,
-}
-
 /// <summary>
-/// A software model of a made-up servo drive. It knows nothing about networks, so tests can
-/// move time forward by hand. The numbers are chosen to behave sensibly, not to match real hardware.
+/// A software model of a made-up servo drive.
+/// The numbers are chosen to behave sensibly, not to match real hardware.
 /// </summary>
-public sealed class SimulatedServo
+public sealed class SimulatedServo : ISimulatedDevice
 {
     // Holding register addresses (read and write).
     public const ushort EnableAddress = 100;

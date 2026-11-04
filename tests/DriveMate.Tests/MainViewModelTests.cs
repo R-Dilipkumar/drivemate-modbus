@@ -319,6 +319,43 @@ public sealed class MainViewModelTests
         Assert.Null(f.Dialogs.ConfirmMessage);
     });
 
+    /// <summary>A device with no registers at all, which refuses everything it's asked for.</summary>
+    private sealed class DeviceWithNoRegisters : ISimulatedDevice
+    {
+        public void Step(double elapsedSec)
+        {
+        }
+
+        public RegisterError TryReadHolding(ushort start, ushort count, out ushort[] values)
+        {
+            values = [];
+            return RegisterError.NoSuchRegister;
+        }
+
+        public RegisterError TryWriteHolding(ushort start, ushort[] values) => RegisterError.NoSuchRegister;
+
+        public RegisterError TryReadInput(ushort start, ushort count, out ushort[] values)
+        {
+            values = [];
+            return RegisterError.NoSuchRegister;
+        }
+    }
+
+    [Fact]
+    public void Connecting_to_the_wrong_device_type_says_so_and_disconnects() => RunOnUiThread(async () =>
+    {
+        await using var server = new SimulatorServer(new DeviceWithNoRegisters(), runClock: false);
+        using var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs()) { PortText = server.Port.ToString() };
+
+        await viewModel.ConnectCommand.ExecuteAsync(null);
+
+        Assert.False(viewModel.IsConnected);
+        Assert.True(viewModel.StatusIsError);
+        Assert.Contains("doesn't look like", viewModel.StatusMessage);
+        Assert.True(viewModel.ConnectCommand.CanExecute(null));
+        Assert.Equal("-", viewModel.LiveValues[0].ValueText);
+    });
+
     [Fact]
     public void Bad_port_and_unit_id_are_refused_before_connecting() => RunOnUiThread(async () =>
     {
