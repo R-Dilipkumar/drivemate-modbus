@@ -18,7 +18,7 @@ A run through every feature, at real speed (2 min 25 s):
 
 ![DriveMate demo: connecting to the simulated servo drive, changing settings, the live graph, a fault, setups, history, the second plugin and the offline helper](docs/demo/drivemate-demo.gif)
 
-[Watch the same run as an MP4 video](docs/demo/drivemate-demo.mp4), which is sharper.
+[Watch the same run as a video](https://r-dilipkumar.github.io/drivemate-modbus/), which is sharper.
 
 [A script](build/record-demo.ps1) made these by driving the real app from the release zip, against the real simulator. That's why no mouse pointer appears. The screenshots aren't edited, and the video only adds the caption strip. Every value and answer is what the app really produced in that run. The helper gets some questions wrong, and [those are listed below](#what-it-gets-wrong).
 

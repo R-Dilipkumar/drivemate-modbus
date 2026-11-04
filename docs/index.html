@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DriveMate demo</title>
+  <meta name="description" content="A demo of DriveMate, a personal learning project: a Windows app for setting up simulated factory devices over Modbus TCP.">
+  <style>
+    :root { color-scheme: light dark; --text: #1f2933; --muted: #5a6470; --page: #f4f6f8; }
+    @media (prefers-color-scheme: dark) { :root { --text: #e6e9ed; --muted: #a7b0ba; --page: #15191e; } }
+    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; }
+    h1 { margin: 0 0 8px; font-size: 1.75rem; }
+    p { margin: 0 0 16px; }
+    .note { color: var(--muted); }
+    video { display: block; width: 100%; height: auto; margin-bottom: 16px; background: #000; border-radius: 4px; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>DriveMate demo</h1>
+    <p>A run through every feature of the app, at real speed (2 min 25 s).</p>
+    <p class="note">A personal learning project. It uses simulated devices only and has never been tested on real hardware. A script drives the real app, so no mouse pointer appears, and the caption strip was added to the video.</p>
+    <video controls preload="metadata" poster="images/11-helper-answer.png" src="demo/drivemate-demo.mp4"></video>
+    <p><a href="https://github.com/R-Dilipkumar/drivemate-modbus">Code, download, measured results and limits on GitHub</a></p>
+  </main>
+</body>
+</html>
