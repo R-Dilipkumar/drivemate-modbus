@@ -41,6 +41,10 @@ public enum SettingKind
 /// <param name="Min">Lowest allowed real value, in <paramref name="Unit"/>.</param>
 /// <param name="Max">Highest allowed real value, in <paramref name="Unit"/>.</param>
 /// <param name="ValueLabels">Words to show for code values, such as 4 = "F004 Overcurrent".</param>
+/// <param name="IsFaultIndicator">
+/// Marks the one live value that shows a device's fault: 0 means no fault, and anything else is a
+/// fault code. This lets the main app keep a fault log without knowing anything about the device.
+/// </param>
 public sealed record ParameterDefinition(
     string Id,
     string Name,
@@ -53,7 +57,8 @@ public sealed record ParameterDefinition(
     double Max,
     string Description,
     SettingKind Kind = SettingKind.Configuration,
-    IReadOnlyDictionary<int, string>? ValueLabels = null)
+    IReadOnlyDictionary<int, string>? ValueLabels = null,
+    bool IsFaultIndicator = false)
 {
     public bool IsWritable => Area == RegisterArea.Holding;
 

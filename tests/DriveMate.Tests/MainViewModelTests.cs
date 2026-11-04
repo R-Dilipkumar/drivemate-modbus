@@ -1,8 +1,12 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
 using System.Windows.Threading;
 using DriveMate.App.ViewModels;
 using DriveMate.Contracts;
 using DriveMate.Core;
+using DriveMate.Data;
 using DriveMate.Simulator;
 
 namespace DriveMate.Tests;
@@ -104,13 +108,15 @@ public sealed class MainViewModelTests
         public FakeDialogs Dialogs { get; } = new();
         public SimulatorServer Server { get; private set; } = null!;
         public MainViewModel ViewModel { get; private set; } = null!;
+        public SqliteHistoryStore History { get; private set; } = null!;
 
         public string SetupPath => Path.Combine(_folder, "setup.json");
 
         public async Task StartAsync()
         {
+            History = new SqliteHistoryStore(Path.Combine(_folder, "history.db"));
             Server = new SimulatorServer(Servo, runClock: false);
-            ViewModel = new MainViewModel(TestPlugins.All, Dialogs) { PortText = Server.Port.ToString() };
+            ViewModel = new MainViewModel(TestPlugins.All, Dialogs, History) { PortText = Server.Port.ToString() };
             await ViewModel.ConnectCommand.ExecuteAsync(null);
         }
 
@@ -354,6 +360,269 @@ public sealed class MainViewModelTests
         Assert.Contains("doesn't look like", viewModel.StatusMessage);
         Assert.True(viewModel.ConnectCommand.CanExecute(null));
         Assert.Equal("-", viewModel.LiveValues[0].ValueText);
+    });
+
+    /// <summary>A real store that can be made to fail on demand.</summary>
+    private sealed class BreakableStore(IHistoryStore inner) : IHistoryStore
+    {
+        public bool Broken { get; set; }
+
+        private T Run<T>(Func<T> work) => Broken ? throw new HistoryException("The database is broken on purpose.") : work();
+
+        public long OpenFault(DeviceIdentity device, int faultCode, string faultLabel, DateTime raisedAtUtc) =>
+            Run(() => inner.OpenFault(device, faultCode, faultLabel, raisedAtUtc));
+
+        public void CloseFault(long faultId, DateTime clearedAtUtc) =>
+            Run(() => { inner.CloseFault(faultId, clearedAtUtc); return 0; });
+
+        public FaultRecord? GetOpenFault(string deviceType, string endpoint) => Run(() => inner.GetOpenFault(deviceType, endpoint));
+
+        public IReadOnlyList<FaultRecord> GetFaults(string? deviceType, bool activeOnly, int limit) =>
+            Run(() => inner.GetFaults(deviceType, activeOnly, limit));
+
+        public IReadOnlyList<FaultSummary> GetFaultSummary(string? deviceType) => Run(() => inner.GetFaultSummary(deviceType));
+
+        public long RecordSetup(DeviceIdentity device, SetupAction action, string fileName, DateTime occurredAtUtc, IReadOnlyList<SetupValue> values) =>
+            Run(() => inner.RecordSetup(device, action, fileName, occurredAtUtc, values));
+
+        public IReadOnlyList<SetupEvent> GetSetups(string? deviceType, int limit) => Run(() => inner.GetSetups(deviceType, limit));
+
+        public SetupEventDetail? GetSetup(long eventId) => Run(() => inner.GetSetup(eventId));
+    }
+
+    [Fact]
+    public void Fault_is_logged_when_it_happens_and_closed_when_it_clears() => RunWithFixture(async f =>
+    {
+        Assert.Empty(f.ViewModel.Faults);
+
+        f.Servo.InjectFault(SimulatedServo.FaultOvercurrent);
+        await WaitUntilAsync(() => f.ViewModel.Faults.Count == 1, "the fault reaches the log");
+
+        Assert.Equal("F004 Overcurrent", f.ViewModel.Faults[0].Fault);
+        Assert.Equal("Not cleared yet", f.ViewModel.Faults[0].Cleared);
+        Assert.Equal(1, f.ViewModel.FaultSummary.Single().Times);
+
+        await f.WriteAsync("fault_reset", "1");
+        await WaitUntilAsync(() => f.ViewModel.Faults[0].Cleared != "Not cleared yet", "the log shows it cleared");
+
+        Assert.Single(f.ViewModel.Faults);
+        Assert.Null(f.History.GetOpenFault("sample.servo.sd100", $"127.0.0.1:{f.Server.Port}"));
+    });
+
+    [Fact]
+    public void Saving_and_applying_a_setup_are_both_recorded_with_their_values() => RunWithFixture(async f =>
+    {
+        f.Dialogs.SavePath = f.SetupPath;
+        await f.WriteAsync("current_limit", "7.5");
+        await f.ViewModel.SaveSetupCommand.ExecuteAsync(null);
+
+        SetupRow saved = f.ViewModel.SetupEvents.Single();
+        Assert.Equal("Saved", saved.Action);
+        Assert.Equal("setup.json", saved.File);
+        Assert.Equal(4, saved.Settings);
+        Assert.Equal("-", f.ViewModel.SelectedSetupValues.Single(v => v.Setting == "Current limit").OldValue);
+
+        await f.WriteAsync("current_limit", "15");
+        f.Dialogs.OpenPath = f.SetupPath;
+        await f.ViewModel.LoadSetupCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Applied", "Saved"], f.ViewModel.SetupEvents.Select(e => e.Action));
+
+        f.ViewModel.SelectedSetup = f.ViewModel.SetupEvents[0];
+        SetupValueRow change = f.ViewModel.SelectedSetupValues.Single();
+        Assert.Equal("Current limit", change.Setting);
+        Assert.Equal("15", change.OldValue);
+        Assert.Equal("7.5", change.NewValue);
+        Assert.Equal("A", change.Unit);
+    });
+
+    [Fact]
+    public void Answering_no_adds_nothing_to_the_history() => RunWithFixture(async f =>
+    {
+        f.Dialogs.SavePath = f.SetupPath;
+        await f.ViewModel.SaveSetupCommand.ExecuteAsync(null);
+        await f.WriteAsync("current_limit", "15");
+        f.Dialogs.OpenPath = f.SetupPath;
+        f.Dialogs.ConfirmAnswer = false;
+
+        await f.ViewModel.LoadSetupCommand.ExecuteAsync(null);
+
+        Assert.Equal("Saved", f.ViewModel.SetupEvents.Single().Action);
+    });
+
+    [Fact]
+    public void Failed_setup_is_recorded_as_only_partly_applied() => RunWithFixture(async f =>
+    {
+        f.Dialogs.SavePath = f.SetupPath;
+        await f.ViewModel.SaveSetupCommand.ExecuteAsync(null);
+        await f.WriteAsync("current_limit", "15");
+        f.Dialogs.OpenPath = f.SetupPath;
+
+        // The device disappears just as the person says yes.
+        f.Dialogs.WhileQuestionIsOpen = () => Task.Run(async () => await f.Server.DisposeAsync()).Wait();
+
+        await f.ViewModel.LoadSetupCommand.ExecuteAsync(null);
+
+        Assert.True(f.ViewModel.StatusIsError);
+        Assert.Contains("partly applied", f.ViewModel.StatusMessage);
+        Assert.Equal("Partly applied", f.ViewModel.SetupEvents[0].Action);
+        Assert.Equal(0, f.ViewModel.SetupEvents[0].Settings);
+    });
+
+    [Fact]
+    public void History_is_still_there_after_the_app_restarts() => RunWithFixture(async f =>
+    {
+        f.Dialogs.SavePath = f.SetupPath;
+        await f.ViewModel.SaveSetupCommand.ExecuteAsync(null);
+        f.Servo.InjectFault(SimulatedServo.FaultOverheating);
+        await WaitUntilAsync(() => f.ViewModel.Faults.Count == 1, "the fault reaches the log");
+
+        using var afterRestart = new MainViewModel(TestPlugins.All, new FakeDialogs(), f.History);
+
+        Assert.Equal("F002 Overheating", afterRestart.Faults.Single().Fault);
+        Assert.Equal("Saved", afterRestart.SetupEvents.Single().Action);
+    });
+
+    [Fact]
+    public void Database_failure_is_shown_and_the_device_keeps_working() => RunOnUiThread(async () =>
+    {
+        string folder = Directory.CreateTempSubdirectory("drivemate-vm-broken-").FullName;
+        var servo = new SimulatedServo();
+        var store = new BreakableStore(new SqliteHistoryStore(Path.Combine(folder, "history.db")));
+        try
+        {
+            await using var server = new SimulatorServer(servo, runClock: false);
+            using var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs(), store) { PortText = server.Port.ToString() };
+            await viewModel.ConnectCommand.ExecuteAsync(null);
+            LiveValueRow fault = viewModel.LiveValues.Single(r => r.Definition.Id == "active_fault");
+
+            store.Broken = true;
+            servo.InjectFault(SimulatedServo.FaultOvercurrent);
+            await WaitUntilAsync(() => fault.ValueText == "F004 Overcurrent", "the fault reaches the screen");
+            await WaitUntilAsync(() => viewModel.StatusIsError, "the failure is shown");
+
+            Assert.Contains("Fault logging has stopped", viewModel.StatusMessage);
+            Assert.True(viewModel.IsConnected);
+
+            // Reads carry on normally, and a device change still gets through.
+            SettingRow reset = viewModel.Settings.Single(r => r.Definition.Id == "fault_reset");
+            reset.NewValueText = "1";
+            await reset.WriteCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => fault.ValueText == "None", "the reset reaches the screen");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
+    public void App_works_with_no_database_at_all() => RunOnUiThread(async () =>
+    {
+        string folder = Directory.CreateTempSubdirectory("drivemate-vm-none-").FullName;
+        try
+        {
+            await using var server = new SimulatorServer(new SimulatedServo(), runClock: false);
+            var dialogs = new FakeDialogs { SavePath = Path.Combine(folder, "setup.json") };
+            using var viewModel = new MainViewModel(TestPlugins.All, dialogs, history: null, historyProblem: "It is damaged.")
+            {
+                PortText = server.Port.ToString(),
+            };
+
+            Assert.True(viewModel.StatusIsError);
+            Assert.Contains("It is damaged.", viewModel.StatusMessage);
+            Assert.False(viewModel.StartApiCommand.CanExecute(null));
+
+            await viewModel.ConnectCommand.ExecuteAsync(null);
+            await viewModel.SaveSetupCommand.ExecuteAsync(null);
+
+            Assert.True(viewModel.IsConnected);
+            Assert.True(File.Exists(dialogs.SavePath));
+            Assert.Empty(viewModel.SetupEvents);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    private static int FreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    [Fact]
+    public void Local_api_is_off_until_asked_then_serves_the_history_and_stops() => RunWithFixture(async f =>
+    {
+        Assert.False(f.ViewModel.IsApiRunning);
+        Assert.False(f.ViewModel.StopApiCommand.CanExecute(null));
+
+        int port = FreePort();
+        f.ViewModel.ApiPortText = port.ToString();
+        f.Servo.InjectFault(SimulatedServo.FaultOvercurrent);
+        await WaitUntilAsync(() => f.ViewModel.Faults.Count == 1, "the fault reaches the log");
+
+        await f.ViewModel.StartApiCommand.ExecuteAsync(null);
+        Assert.True(f.ViewModel.IsApiRunning);
+        Assert.Contains($"127.0.0.1:{port}/api", f.ViewModel.ApiStatusText);
+
+        using var http = new HttpClient();
+        string json = await http.GetStringAsync($"http://127.0.0.1:{port}/api/faults", TestContext.Current.CancellationToken);
+        Assert.Contains("F004 Overcurrent", json);
+
+        await f.ViewModel.StopApiCommand.ExecuteAsync(null);
+        Assert.False(f.ViewModel.IsApiRunning);
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => http.GetStringAsync($"http://127.0.0.1:{port}/api/faults", TestContext.Current.CancellationToken));
+    });
+
+    [Fact]
+    public void Local_api_reports_a_busy_or_bad_port() => RunWithFixture(async f =>
+    {
+        var busy = new TcpListener(IPAddress.Loopback, 0);
+        busy.Start();
+        try
+        {
+            int port = ((IPEndPoint)busy.LocalEndpoint).Port;
+            f.ViewModel.ApiPortText = port.ToString();
+            await f.ViewModel.StartApiCommand.ExecuteAsync(null);
+            Assert.False(f.ViewModel.IsApiRunning);
+            Assert.Contains(port.ToString(), f.ViewModel.ApiStatusText);
+
+            f.ViewModel.ApiPortText = "80";
+            await f.ViewModel.StartApiCommand.ExecuteAsync(null);
+            Assert.False(f.ViewModel.IsApiRunning);
+            Assert.Contains("1024", f.ViewModel.ApiStatusText);
+        }
+        finally
+        {
+            busy.Stop();
+        }
+    });
+
+    [Fact]
+    public void Closing_the_app_with_the_api_running_does_not_hang() => RunOnUiThread(async () =>
+    {
+        string folder = Directory.CreateTempSubdirectory("drivemate-vm-close-").FullName;
+        try
+        {
+            var viewModel = new MainViewModel(TestPlugins.All, new FakeDialogs(), new SqliteHistoryStore(Path.Combine(folder, "history.db")))
+            {
+                ApiPortText = FreePort().ToString(),
+            };
+            await viewModel.StartApiCommand.ExecuteAsync(null);
+            Assert.True(viewModel.IsApiRunning);
+
+            viewModel.Dispose();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     });
 
     [Fact]

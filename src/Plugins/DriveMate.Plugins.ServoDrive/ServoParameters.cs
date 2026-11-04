@@ -77,7 +77,8 @@ internal static class ServoParameters
             [0] = "None",
             [2] = "F002 Overheating",
             [4] = "F004 Overcurrent",
-        });
+        },
+        IsFaultIndicator: true);
 
     public static readonly ParameterDefinition Position = new(
         "position", "Position", RegisterArea.Input, 5, RegisterType.Int32, 1, "counts", int.MinValue, int.MaxValue,

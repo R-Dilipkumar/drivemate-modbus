@@ -7,7 +7,12 @@ namespace DriveMate.Core;
 public sealed class SetupRejectedException(string message) : Exception(message);
 
 /// <summary>A write failed partway through, so the device now holds a mix of old and new values.</summary>
-public sealed class SetupApplyException(string message, Exception innerException) : Exception(message, innerException);
+public sealed class SetupApplyException(string message, IReadOnlyList<SetupChange> appliedChanges, Exception innerException)
+    : Exception(message, innerException)
+{
+    /// <summary>The changes that did reach the device before the failure.</summary>
+    public IReadOnlyList<SetupChange> AppliedChanges { get; } = appliedChanges;
+}
 
 /// <summary>One setting that a setup would change.</summary>
 public sealed record SetupChange(ParameterDefinition Parameter, double CurrentValue, double NewValue);
@@ -96,6 +101,7 @@ public sealed class SetupService(ParameterService parameters)
             {
                 throw new SetupApplyException(
                     $"Setup only partly applied: {i} of {changes.Count} settings were changed, then {changes[i].Parameter.Name} failed. {ex.Message}",
+                    changes.Take(i).ToList(),
                     ex);
             }
         }

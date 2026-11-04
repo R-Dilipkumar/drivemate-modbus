@@ -165,5 +165,6 @@ public sealed class SetupTests : IDisposable
         Assert.Contains("1 of 4", error.Message);
         Assert.Contains("Acceleration time", error.Message);
         Assert.Single(device.WrittenAddresses);
+        Assert.Equal("max_speed", Assert.Single(error.AppliedChanges).Parameter.Id);
     }
 }

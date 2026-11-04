@@ -33,6 +33,8 @@
   <ItemGroup>
     <!-- Builds the plugins, but tests load them at runtime, the same way the app does. -->
     <ProjectReference Include="..\..\src\Plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\DriveMate.Data\DriveMate.Data.csproj" />
+    <ProjectReference Include="..\..\src\DriveMate.Api\DriveMate.Api.csproj" />
   </ItemGroup>
 
 </Project>

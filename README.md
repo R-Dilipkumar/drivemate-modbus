@@ -13,7 +13,7 @@ A Windows desktop app for setting up factory devices from a PC: connect over Mod
 
 ## Status
 
-Work in progress. Step 4 of 7 is done. There is no public download yet, so for now you build it from source.
+Work in progress. Step 5 of 7 is done. There is no public download yet, so for now you build it from source.
 
 ## What works today
 
@@ -35,6 +35,11 @@ Work in progress. Step 4 of 7 is done. There is no public download yet, so for n
   - You see a list of what will change and confirm it first.
   - The servo drive refuses it while running.
   - If a write fails partway, the app says exactly how far it got.
+- **Fault log and setup history** in a local SQLite database, on the **History** tab:
+  - Each fault is logged with when it was seen to start and clear, plus totals for each kind of fault. A plugin marks which of its values shows a fault, so the main app needs no device knowledge.
+  - Each saved or applied setup is logged with its values, including old and new values for what changed.
+  - If the database is damaged or can't be written, the app says so and the device keeps working.
+- **A small local REST API**, off by default, that lets scripts on this PC read the history. See [Local API](#local-api).
 - **A simulated servo drive** with a simple motor model. Too short an acceleration time draws too much current and trips fault F004, just as a real drive's protection would.
 - **A simulated remote I/O module.** Its watchdog turns all outputs off if it hears nothing for 2 seconds, which is a common safety idea in real modules.
 - **Wrong device detection:** connecting with the wrong device type selected gives a clear message and disconnects.
@@ -81,6 +86,37 @@ If you try to connect with the wrong device selected, the app tells you. That at
 
 In the simulator window, pressing `4` or `2` forces servo fault F004 or F002, `3` flips I/O Input 3, and `Q` quits.
 
+### History and the local API
+
+1. After trying the steps above, open the **History** tab. Your faults and setups are there, and they're still there after restarting the app.
+2. Click a row under **Setup history** to see the settings in that event.
+3. Press **Start API**, then run this in a terminal:
+
+```bash
+curl http://127.0.0.1:5780/api/faults/summary
+```
+
+## Local API
+
+It's off until you press **Start API** on the History tab, and it stops when you press **Stop API** or close the app.
+
+| Request | Returns |
+|---|---|
+| `GET /api` | What's available |
+| `GET /api/faults?device=&activeOnly=false&limit=100` | Faults, newest first |
+| `GET /api/faults/summary?device=` | Count and total time for each kind of fault |
+| `GET /api/setups?device=&limit=100` | Setup events, newest first |
+| `GET /api/setups/{id}` | One setup event with its values |
+
+`device` is a device type, such as `sample.servo.sd100`. `limit` can be from 1 to 1000.
+
+It's limited on purpose:
+
+- **Read-only.** Any other kind of request gets a 405 error, and it has no way to reach a device.
+- **This PC only.** It listens on `127.0.0.1`, so other computers can't connect.
+- **No login.** Any program on this PC can read the history while it's running.
+- **Host checking.** Requests addressed to any name other than `localhost` or `127.0.0.1` are refused, which blocks DNS rebinding, where a website tries to reach services on your PC.
+
 ## How it works
 
 ```text
@@ -100,6 +136,8 @@ DriveMate.App ──> DriveMate.Core ──> DriveMate.Connection ──> DriveM
 - **Plugin loading:** each plugin gets its own [AssemblyLoadContext](https://learn.microsoft.com/en-us/dotnet/core/tutorials/creating-app-with-plugin-support), a private space for its libraries. The app looks for a class implementing `IDevicePlugin` in each folder under `plugins`.
 - **Screens:** they use the MVVM pattern, so screen logic is plain C# with no window controls in it.
 - **Modbus library:** [NModbus](https://github.com/NModbus/NModbus) sits behind our own `IDeviceConnection` interface, so the rest of the app doesn't depend on it.
+- **Database:** SQLite through [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/), with plain SQL in `DriveMate.Data`. Numbered steps upgrade older database files. It's stored in `%LOCALAPPDATA%\DriveMate\history.db`.
+- **Local API:** ASP.NET Core minimal API in `DriveMate.Api`.
 - **Graph:** [ScottPlot](https://github.com/ScottPlot/ScottPlot).
 
 ### Adding a device type
@@ -124,6 +162,8 @@ A plugin's XAML may only use its own files or libraries held by the main app. WP
 
 - **Simulator only.** The motor model's numbers are chosen to behave sensibly, not to match any real motor.
 - **Other Modbus software, not other devices.** Tests check the app and simulator against hand-written Modbus bytes and against [FluentModbus](https://github.com/Apollo3zehn/FluentModbus), a separate library. It has never been tested against a physical Modbus device.
+- **Fault times are when the app saw them.** Faults are found by polling, so one that starts and clears between readings is missed, and a fault that clears while disconnected is logged as clearing when the app reconnects. If you never reconnect, it stays open in the log.
+- **Plain history file.** The database isn't encrypted, and anyone with access to your Windows account can read or delete it. It's a convenience, not a tamper-proof audit record.
 - **Registers only.** DriveMate reads and writes holding and input registers. It doesn't support Modbus coils or discrete inputs, which many real I/O modules use, so the SR-8 keeps each channel in a register.
 - **No auto-detection.** You pick the device type and port yourself.
 - **No security in Modbus.** Modbus TCP has no login or encryption, so the simulator only listens on your own PC.
@@ -151,6 +191,8 @@ They cover:
 - Working both ways with FluentModbus, a separate library.
 - Plugin loading and plugin screens.
 - Setup files, including damaged and hand-edited ones.
+- The database: upgrades, constraints, transactions, SQL injection attempts, and reading while writing.
+- The local API over real HTTP, including refusing writes and other host names.
 - The main window's logic, with no window on screen.
 
 Every push runs a [build on GitHub Actions](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml): build, run all the tests, then build the downloadable zip.
@@ -161,7 +203,7 @@ To build that zip yourself:
 powershell -ExecutionPolicy Bypass -File build/publish.ps1
 ```
 
-It creates `artifacts/DriveMate-win-x64.zip`, about 100 MB, with .NET included, so no separate install is needed to run it.
+It creates `artifacts/DriveMate-win-x64.zip`, about 120 MB, with .NET included, so no separate install is needed to run it.
 
 ## Plan
 
@@ -169,7 +211,7 @@ It creates `artifacts/DriveMate-win-x64.zip`, about 100 MB, with .NET included, 
 2. First plugin, live graph, saving and loading setups (done)
 3. More unit tests and GitHub Actions (done)
 4. Second plugin, to show new device types need no main app changes (done)
-5. Database, fault logs and a small read-only local API
+5. Database, fault logs and a small read-only local API (done)
 6. Offline AI helper that answers from a sample manual, with page numbers
 7. Downloadable release, screenshots and a short demo
 

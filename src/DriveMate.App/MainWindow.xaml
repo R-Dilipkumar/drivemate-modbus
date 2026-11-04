@@ -241,6 +241,103 @@
                     <ContentControl Content="{Binding PluginScreen}"/>
                 </Border>
             </TabItem>
+
+            <!-- Fault log, setup history and the local API -->
+            <TabItem Header="History">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.2*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource PanelStyle}" TextElement.FontSize="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="2*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource HeadingStyle}" Text="Fault log" Margin="0,0,0,6"/>
+                            <DataGrid Grid.Row="1" x:Name="FaultGrid" ItemsSource="{Binding Faults}" RowHeight="24" AutomationProperties.Name="Fault log">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Device" Binding="{Binding Device}" Width="*"/>
+                                    <DataGridTextColumn Header="Fault" Binding="{Binding Fault}" Width="115"/>
+                                    <DataGridTextColumn Header="Raised" Binding="{Binding Raised}" Width="118"/>
+                                    <DataGridTextColumn Header="Cleared" Binding="{Binding Cleared}" Width="118"/>
+                                    <DataGridTextColumn Header="Took" Binding="{Binding Duration}" Width="50"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Grid.Row="2" Style="{StaticResource HeadingStyle}" Text="Most frequent faults" Margin="0,10,0,6"/>
+                            <DataGrid Grid.Row="3" x:Name="FaultSummaryGrid" ItemsSource="{Binding FaultSummary}" RowHeight="24" AutomationProperties.Name="Most frequent faults">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Device" Binding="{Binding Device}" Width="*"/>
+                                    <DataGridTextColumn Header="Fault" Binding="{Binding Fault}" Width="115"/>
+                                    <DataGridTextColumn Header="Times" Binding="{Binding Times}" Width="45"/>
+                                    <DataGridTextColumn Header="Total time" Binding="{Binding TotalTime}" Width="65"/>
+                                    <DataGridTextColumn Header="Last" Binding="{Binding LastRaised}" Width="118"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource PanelStyle}" TextElement.FontSize="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="2*"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="Refresh history" Padding="10,2" Command="{Binding RefreshHistoryCommand}"/>
+                                <TextBlock Style="{StaticResource HeadingStyle}" Text="Setup history"/>
+                            </DockPanel>
+                            <DataGrid Grid.Row="1" x:Name="SetupGrid" ItemsSource="{Binding SetupEvents}" SelectedItem="{Binding SelectedSetup}"
+                                      RowHeight="24" AutomationProperties.Name="Setup history">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="When" Binding="{Binding When}" Width="118"/>
+                                    <DataGridTextColumn Header="Device" Binding="{Binding Device}" Width="*"/>
+                                    <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="80"/>
+                                    <DataGridTextColumn Header="File" Binding="{Binding File}" Width="*"/>
+                                    <DataGridTextColumn Header="Settings" Binding="{Binding Settings}" Width="50"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Grid.Row="2" Style="{StaticResource HeadingStyle}" Text="Settings in the selected event" Margin="0,10,0,6"/>
+                            <DataGrid Grid.Row="3" x:Name="SetupValueGrid" ItemsSource="{Binding SelectedSetupValues}" RowHeight="24" AutomationProperties.Name="Settings in the selected event">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="*"/>
+                                    <DataGridTextColumn Header="Was" Binding="{Binding OldValue}" Width="70"/>
+                                    <DataGridTextColumn Header="Now" Binding="{Binding NewValue}" Width="70"/>
+                                    <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="50"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource PanelStyle}" Margin="0,10,0,0" Padding="10,6">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                    <Label Target="{Binding ElementName=ApiPortBox}" Content="Local API port" VerticalAlignment="Center" Padding="0,0,6,0"/>
+                                    <TextBox x:Name="ApiPortBox" Width="60" VerticalContentAlignment="Center"
+                                             Text="{Binding ApiPortText, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Content="Start API" Margin="8,0,0,0" Padding="10,2" Command="{Binding StartApiCommand}"/>
+                                    <Button Content="Stop API" Margin="6,0,10,0" Padding="10,2" Command="{Binding StopApiCommand}"/>
+                                </StackPanel>
+                                <TextBox x:Name="ApiStatusBox" IsReadOnly="True" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Local API status" Text="{Binding ApiStatusText, Mode=OneWay}"/>
+                            </DockPanel>
+                            <TextBlock x:Name="HistoryLocationText" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- Status line -->

@@ -5,9 +5,11 @@ using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DriveMate.Api;
 using DriveMate.Connection;
 using DriveMate.Contracts;
 using DriveMate.Core;
+using DriveMate.Data;
 
 namespace DriveMate.App.ViewModels;
 
@@ -22,17 +24,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private const double GraphWindowSec = 60;
     private const int MaxTcpPort = 65535;
     private const int MaxModbusUnitId = 247;
+    private const int MinApiPort = 1024;
+    private const int HistoryRowsShown = 200;
+    private const int ApiStopTimeoutMs = 3000;
 
     private readonly ModbusTcpConnection _connection = new();
     private readonly ParameterService _parameters;
     private readonly SetupService _setups;
     private readonly IUserDialogs _dialogs;
+    private readonly IHistoryStore? _history;
     private readonly DispatcherTimer _refreshTimer;
-    private readonly ValueHistory _history = new(GraphWindowSec);
+    private readonly ValueHistory _valueHistory = new(GraphWindowSec);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<string, double> _latestValues = [];
 
     private DeviceSession? _session;
+    private FaultTracker? _faultTracker;
+    private LocalApiServer? _apiServer;
+    private string _endpoint = "";
     private bool _refreshRunning;
     private int _ticksSinceSettingsRefresh;
 
@@ -72,9 +81,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private ParameterDefinition? _selectedGraphValue;
 
-    public MainViewModel(PluginLoadResult plugins, IUserDialogs dialogs)
+    [ObservableProperty]
+    private SetupRow? _selectedSetup;
+
+    [ObservableProperty]
+    private string _apiPortText = "5780";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartApiCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopApiCommand))]
+    private bool _isApiRunning;
+
+    [ObservableProperty]
+    private string _apiStatusText = "Off. Lets scripts on this PC read this history. It can't change anything.";
+
+    /// <param name="history">Null if the history database couldn't open. The app still works without it.</param>
+    /// <param name="historyProblem">Why the database couldn't open, to show the person using the app.</param>
+    public MainViewModel(PluginLoadResult plugins, IUserDialogs dialogs, IHistoryStore? history = null, string? historyProblem = null)
     {
         _dialogs = dialogs;
+        _history = history;
         _parameters = new ParameterService(_connection);
         _setups = new SetupService(_parameters);
 
@@ -84,6 +110,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Plugins = new ObservableCollection<IDevicePlugin>(plugins.Plugins);
         SelectedPlugin = Plugins.FirstOrDefault();
         ShowPluginLoadResult(plugins);
+
+        if (historyProblem is not null)
+        {
+            ShowStatus($"History won't be saved. {historyProblem}", isError: true);
+        }
+
+        RefreshHistory();
     }
 
     /// <summary>Raised after new values arrive, so the window can redraw its graph.</summary>
@@ -97,6 +130,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<ParameterDefinition> GraphChoices { get; } = [];
 
+    public ObservableCollection<FaultRow> Faults { get; } = [];
+
+    public ObservableCollection<FaultSummaryRow> FaultSummary { get; } = [];
+
+    public ObservableCollection<SetupRow> SetupEvents { get; } = [];
+
+    public ObservableCollection<SetupValueRow> SelectedSetupValues { get; } = [];
+
     public bool IsDisconnected => !IsConnected;
 
     public string GraphAxisLabel => SelectedGraphValue is { } value
@@ -104,7 +145,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         : "";
 
     public (double[] SecondsAgo, double[] Values) GetGraphSeries() =>
-        SelectedGraphValue is { } value ? _history.Get(value.Id, _clock.Elapsed.TotalSeconds) : ([], []);
+        SelectedGraphValue is { } value ? _valueHistory.Get(value.Id, _clock.Elapsed.TotalSeconds) : ([], []);
 
     /// <summary>Called by the generated SelectedPlugin property whenever a different device type is picked.</summary>
     partial void OnSelectedPluginChanged(IDevicePlugin? value)
@@ -114,7 +155,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         GraphChoices.Clear();
         PluginScreen = null;
         _session = null;
-        _history.Clear();
+        _valueHistory.Clear();
         _latestValues.Clear();
 
         if (value is null)
@@ -141,6 +182,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     partial void OnSelectedGraphValueChanged(ParameterDefinition? value) => OnPropertyChanged(nameof(GraphAxisLabel));
+
+    partial void OnSelectedSetupChanged(SetupRow? value) => ShowSelectedSetupValues(value);
 
     private void CreatePluginScreen(IDevicePlugin plugin)
     {
@@ -202,9 +245,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ShowStatus($"Connecting to {Host}:{port}...", isError: false);
             await _connection.ConnectAsync(Host, port, unitId);
             IsConnected = true;
+            _endpoint = $"{Host}:{port}";
             await RefreshValuesAsync(includeSettings: true);
             _refreshTimer.Start();
             ShowStatus($"Connected to {Host}:{port}, unit {unitId}.", isError: false);
+            StartFaultTracking();
         }
         catch (DeviceCommunicationException ex) when (ex.DeviceRefused)
         {
@@ -243,6 +288,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             DeviceSetup setup = await _setups.CaptureAsync(plugin);
             SetupFile.Save(path, setup);
             ShowStatus($"Saved {setup.Values.Count} settings to {Path.GetFileName(path)}.", isError: false);
+
+            List<SetupValue> values = plugin.Settings
+                .Where(p => p.IsSavedInSetup)
+                .Select(p => new SetupValue(p.Id, p.Name, null, setup.Values[p.Id], p.Unit))
+                .ToList();
+            RecordSetupEvent(SetupAction.Saved, path, values);
         }
         catch (DeviceCommunicationException ex)
         {
@@ -296,6 +347,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             await _setups.ApplyAsync(changes);
             await RefreshValuesAsync(includeSettings: true);
             ShowStatus($"Applied {changes.Count} setting(s) from {Path.GetFileName(path)}.", isError: false);
+            RecordSetupEvent(SetupAction.Applied, path, changes.Select(ToSetupValue).ToList());
         }
         catch (SetupFileException ex)
         {
@@ -313,6 +365,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
 
             ShowStatus(ex.Message, isError: true);
+            RecordSetupEvent(SetupAction.PartlyApplied, path, ex.AppliedChanges.Select(ToSetupValue).ToList());
         }
         catch (DeviceCommunicationException ex)
         {
@@ -334,6 +387,170 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private static string DescribeChange(SetupChange change) =>
         $"{change.Parameter.Name}: {ValueText.Format(change.CurrentValue)} to {ValueText.Format(change.NewValue)} {change.Parameter.Unit}".TrimEnd();
+
+    private static SetupValue ToSetupValue(SetupChange change) =>
+        new(change.Parameter.Id, change.Parameter.Name, change.CurrentValue, change.NewValue, change.Parameter.Unit);
+
+    private void RecordSetupEvent(SetupAction action, string path, IReadOnlyList<SetupValue> values)
+    {
+        if (_history is null)
+        {
+            return;
+        }
+
+        IDevicePlugin plugin = SelectedPlugin!;
+        try
+        {
+            _history.RecordSetup(
+                new DeviceIdentity(plugin.DeviceTypeId, plugin.DisplayName, _endpoint),
+                action,
+                Path.GetFileName(path),
+                DateTime.UtcNow,
+                values);
+            RefreshHistory();
+        }
+        catch (HistoryException ex)
+        {
+            // The device change itself did happen, so say both things.
+            ShowStatus($"{StatusMessage} But it couldn't be added to the history. {ex.Message}", isError: true);
+        }
+    }
+
+    private void StartFaultTracking()
+    {
+        if (_history is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _faultTracker = new FaultTracker(_history, SelectedPlugin!, _endpoint);
+        }
+        catch (HistoryException ex)
+        {
+            ShowStatus($"Connected, but faults won't be logged. {ex.Message}", isError: true);
+            return;
+        }
+
+        ObserveFaults();
+    }
+
+    private void ObserveFaults()
+    {
+        if (_faultTracker is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_faultTracker.Observe(_latestValues, DateTime.UtcNow))
+            {
+                RefreshHistory();
+            }
+        }
+        catch (HistoryException ex)
+        {
+            // Say so once and stop logging. The device itself keeps working normally.
+            _faultTracker = null;
+            ShowStatus($"Fault logging has stopped. {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshHistory()
+    {
+        if (_history is null)
+        {
+            return;
+        }
+
+        try
+        {
+            long? selectedId = SelectedSetup?.Id;
+
+            IReadOnlyList<FaultRecord> faults = _history.GetFaults(null, activeOnly: false, HistoryRowsShown);
+            IReadOnlyList<FaultSummary> summary = _history.GetFaultSummary(null);
+            IReadOnlyList<SetupEvent> setups = _history.GetSetups(null, HistoryRowsShown);
+
+            Replace(Faults, faults.Select(HistoryText.ToRow));
+            Replace(FaultSummary, summary.Select(HistoryText.ToRow));
+            Replace(SetupEvents, setups.Select(HistoryText.ToRow));
+
+            SelectedSetup = SetupEvents.FirstOrDefault(s => s.Id == selectedId) ?? SetupEvents.FirstOrDefault();
+        }
+        catch (HistoryException ex)
+        {
+            ShowStatus($"Couldn't read the history. {ex.Message}", isError: true);
+        }
+    }
+
+    private void ShowSelectedSetupValues(SetupRow? setup)
+    {
+        SelectedSetupValues.Clear();
+        if (setup is null || _history is null)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (SetupValue value in _history.GetSetup(setup.Id)?.Values ?? [])
+            {
+                SelectedSetupValues.Add(HistoryText.ToRow(value));
+            }
+        }
+        catch (HistoryException ex)
+        {
+            ShowStatus($"Couldn't read that setup event. {ex.Message}", isError: true);
+        }
+    }
+
+    private static void Replace<T>(ObservableCollection<T> rows, IEnumerable<T> newRows)
+    {
+        rows.Clear();
+        foreach (T row in newRows)
+        {
+            rows.Add(row);
+        }
+    }
+
+    private bool CanStartApi() => !IsApiRunning && _history is not null;
+
+    [RelayCommand(CanExecute = nameof(CanStartApi))]
+    private async Task StartApiAsync()
+    {
+        if (!int.TryParse(ApiPortText, out int port) || port is < MinApiPort or > MaxTcpPort)
+        {
+            ApiStatusText = $"Port must be a whole number from {MinApiPort} to {MaxTcpPort}.";
+            return;
+        }
+
+        try
+        {
+            _apiServer = await LocalApiServer.StartAsync(_history!, port);
+            IsApiRunning = true;
+            ApiStatusText = $"Running on this PC only: {_apiServer.Address}/api";
+        }
+        catch (IOException ex)
+        {
+            ApiStatusText = $"Couldn't start on port {port}. It may be in use. {ex.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsApiRunning))]
+    private async Task StopApiAsync()
+    {
+        if (_apiServer is not null)
+        {
+            await _apiServer.DisposeAsync();
+            _apiServer = null;
+        }
+
+        IsApiRunning = false;
+        ApiStatusText = "Off.";
+    }
 
     private async void OnRefreshTimerTick(object? sender, EventArgs e)
     {
@@ -373,7 +590,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             double value = await _parameters.ReadAsync(row.Definition);
             row.ValueText = ValueText.Format(row.Definition, value);
             _latestValues[row.Definition.Id] = value;
-            _history.Add(nowSec, row.Definition.Id, value);
+            _valueHistory.Add(nowSec, row.Definition.Id, value);
         }
 
         // Settings refresh too, because the device can change them itself: a fault clears Enable.
@@ -388,6 +605,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _session?.Publish(new DeviceSnapshot(true, new Dictionary<string, double>(_latestValues)));
+        ObserveFaults();
         GraphDataChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -407,7 +625,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _refreshTimer.Stop();
         IsConnected = false;
         _latestValues.Clear();
-        _history.Clear();
+        _valueHistory.Clear();
+
+        // A fault that was open stays open in the log. Nobody can see whether it has cleared.
+        _faultTracker = null;
 
         foreach (LiveValueRow row in LiveValues)
         {
@@ -433,5 +654,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _refreshTimer.Stop();
         _connection.Dispose();
+
+        if (_apiServer is not null)
+        {
+            // Run elsewhere so this can't deadlock with the UI thread while it waits.
+            LocalApiServer server = _apiServer;
+            _apiServer = null;
+            Task.Run(async () => await server.DisposeAsync()).Wait(ApiStopTimeoutMs);
+        }
     }
 }

@@ -165,6 +165,8 @@ public class PluginTests
             typeof(PluginLoader).Assembly,
             typeof(DriveMate.Connection.ParameterService).Assembly,
             typeof(IDevicePlugin).Assembly,
+            typeof(DriveMate.Data.IHistoryStore).Assembly,
+            typeof(DriveMate.Api.LocalApiServer).Assembly,
         ];
 
         foreach (Assembly part in mainParts)
@@ -178,6 +180,8 @@ public class PluginTests
     [InlineData("DriveMate.Core")]
     [InlineData("DriveMate.Connection")]
     [InlineData("DriveMate.Contracts")]
+    [InlineData("DriveMate.Data")]
+    [InlineData("DriveMate.Api")]
     public void Main_app_source_never_mentions_a_device_type(string project)
     {
         string folder = Path.Combine(TestPlugins.RepoRoot, "src", project);

@@ -44,7 +44,8 @@ internal static class RemoteIoParameters
         {
             [StatusOk] = "OK",
             [StatusWatchdogTripped] = "Watchdog tripped",
-        });
+        },
+        IsFaultIndicator: true);
 
     public static readonly IReadOnlyList<ParameterDefinition> Inputs =
     [

@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\DriveMate.Contracts\DriveMate.Contracts.csproj" />
     <ProjectReference Include="..\DriveMate.Connection\DriveMate.Connection.csproj" />
+    <ProjectReference Include="..\DriveMate.Data\DriveMate.Data.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

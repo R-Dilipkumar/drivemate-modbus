@@ -15,11 +15,9 @@
   <ItemGroup>
     <!-- Builds every plugin folder first, without naming any plugin. ReferenceOutputAssembly=false
          means this app's code can't use plugin types. It only finds plugins at runtime. -->
-    <ProjectReference Include="..\Plugins\*\*.csproj"
-                      ReferenceOutputAssembly="false"
-                      Private="false"
-                      ExcludeAssets="all"
-                      PrivateAssets="all" />
+    <ProjectReference Include="..\Plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Include="..\DriveMate.Data\DriveMate.Data.csproj" />
+    <ProjectReference Include="..\DriveMate.Api\DriveMate.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,9 +31,7 @@
       <BuiltPluginFile Include="$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\plugins\**\*" />
     </ItemGroup>
     <Error Condition="'@(BuiltPluginFile)' == ''" Text="No plugins were found to publish." />
-    <Copy SourceFiles="@(BuiltPluginFile)"
-          DestinationFiles="@(BuiltPluginFile->'$(PublishDir)plugins\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BuiltPluginFile)" DestinationFiles="@(BuiltPluginFile->'$(PublishDir)plugins\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>
