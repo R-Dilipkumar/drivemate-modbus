@@ -12,44 +12,7 @@ public class ParameterServiceTests
         "temperature", "Temperature", RegisterArea.Input, 20, RegisterType.UInt16, 0.1, "°C", 0, 100, "");
 
     private static readonly ParameterDefinition Reset = new(
-        "reset", "Reset", RegisterArea.Holding, 30, RegisterType.UInt16, 1, "", 0, 1, "", IsCommand: true);
-
-    /// <summary>A stand-in device, used to create failures a well-behaved simulator never would.</summary>
-    private sealed class FakeConnection : IDeviceConnection
-    {
-        public Dictionary<ushort, ushort> Registers { get; } = [];
-        public List<ushort> WrittenAddresses { get; } = [];
-        public bool IgnoresWrites { get; init; }
-
-        public bool IsConnected => true;
-
-        public Task ConnectAsync(string host, int port, byte unitId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public void Disconnect()
-        {
-        }
-
-        public Task<ushort[]> ReadRegistersAsync(RegisterArea area, ushort address, ushort count) =>
-            Task.FromResult(Enumerable.Range(address, count)
-                .Select(a => Registers.GetValueOrDefault((ushort)a))
-                .ToArray());
-
-        public Task WriteRegistersAsync(ushort address, ushort[] values)
-        {
-            WrittenAddresses.Add(address);
-            if (!IgnoresWrites)
-            {
-                Registers[address] = values[0];
-            }
-
-            return Task.CompletedTask;
-        }
-
-        public void Dispose()
-        {
-        }
-    }
+        "reset", "Reset", RegisterArea.Holding, 30, RegisterType.UInt16, 1, "", 0, 1, "", Kind: SettingKind.Command);
 
     [Fact]
     public async Task Good_value_is_written_and_read_back()

@@ -1,21 +1,30 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DriveMate.Contracts\DriveMate.Contracts.csproj" />
     <ProjectReference Include="..\DriveMate.Connection\DriveMate.Connection.csproj" />
-    <ProjectReference Include="..\Plugins\DriveMate.Plugins.ServoDrive\DriveMate.Plugins.ServoDrive.csproj" />
+    <ProjectReference Include="..\DriveMate.Core\DriveMate.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Builds every plugin folder first, without naming any plugin. ReferenceOutputAssembly=false
+         means this app's code can't use plugin types. It only finds plugins at runtime. -->
+    <ProjectReference Include="..\Plugins\*\*.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      ExcludeAssets="all"
+                      PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
   </ItemGroup>
-
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
-  </PropertyGroup>
 
 </Project>

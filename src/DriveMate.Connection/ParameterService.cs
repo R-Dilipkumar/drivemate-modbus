@@ -2,12 +2,6 @@ using DriveMate.Contracts;
 
 namespace DriveMate.Connection;
 
-/// <summary>The value was refused here, before anything was sent to the device.</summary>
-public sealed class ParameterRejectedException(string message) : Exception(message);
-
-/// <summary>The device accepted a write but then reported a different value.</summary>
-public sealed class WriteVerificationException(string message) : Exception(message);
-
 /// <summary>Reads and safely changes device settings using real values.</summary>
 public sealed class ParameterService(IDeviceConnection connection)
 {
@@ -27,7 +21,7 @@ public sealed class ParameterService(IDeviceConnection connection)
     /// <exception cref="DeviceCommunicationException">The device refused the write or stopped answering.</exception>
     public async Task<double> WriteAsync(ParameterDefinition parameter, double value)
     {
-        Validate(parameter, value);
+        CheckValue(parameter, value);
 
         await connection.WriteRegistersAsync(parameter.Address, RegisterCodec.ToRegisters(parameter, value));
 
@@ -47,7 +41,9 @@ public sealed class ParameterService(IDeviceConnection connection)
         return readBack;
     }
 
-    private static void Validate(ParameterDefinition parameter, double value)
+    /// <summary>Checks a value without sending anything.</summary>
+    /// <exception cref="ParameterRejectedException">The value isn't allowed.</exception>
+    public static void CheckValue(ParameterDefinition parameter, double value)
     {
         if (!parameter.IsWritable)
         {

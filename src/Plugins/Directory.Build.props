@@ -1,0 +1,21 @@
+<Project>
+  <!-- Every plugin gets these settings just by living in this folder. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+
+    <!-- Copies the plugin's dependencies next to it, so the plugin can be loaded from its own folder. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Private=false keeps Contracts.dll out of the plugin's folder. Only one copy may exist, the
+         main app's. A second copy would make the plugin's IDevicePlugin a different type to .NET. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\DriveMate.Contracts\DriveMate.Contracts.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

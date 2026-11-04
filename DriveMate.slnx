@@ -3,6 +3,7 @@
     <Project Path="src/DriveMate.App/DriveMate.App.csproj" />
     <Project Path="src/DriveMate.Connection/DriveMate.Connection.csproj" />
     <Project Path="src/DriveMate.Contracts/DriveMate.Contracts.csproj" />
+    <Project Path="src/DriveMate.Core/DriveMate.Core.csproj" />
     <Project Path="src/DriveMate.Simulator/DriveMate.Simulator.csproj" />
   </Folder>
   <Folder Name="/src/Plugins/">

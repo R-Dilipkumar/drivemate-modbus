@@ -1,10 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+
+    <!-- The plugin screen test creates real WPF screens. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +14,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,8 +24,17 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DriveMate.Contracts\DriveMate.Contracts.csproj" />
     <ProjectReference Include="..\..\src\DriveMate.Connection\DriveMate.Connection.csproj" />
+    <ProjectReference Include="..\..\src\DriveMate.Core\DriveMate.Core.csproj" />
     <ProjectReference Include="..\..\src\DriveMate.Simulator\DriveMate.Simulator.csproj" />
-    <ProjectReference Include="..\..\src\Plugins\DriveMate.Plugins.ServoDrive\DriveMate.Plugins.ServoDrive.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Builds the plugins, but tests load them at runtime, the same way the app does. -->
+    <ProjectReference Include="..\..\src\Plugins\*\*.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      ExcludeAssets="all"
+                      PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

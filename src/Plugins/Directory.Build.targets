@@ -1,0 +1,14 @@
+<Project>
+  <!-- After a plugin builds, copy it to plugins\<plugin name>\ next to the main app. -->
+  <Target Name="CopyPluginToAppFolder" AfterTargets="Build">
+    <PropertyGroup>
+      <AppPluginFolder>$(MSBuildThisFileDirectory)..\DriveMate.App\bin\$(Configuration)\$(WindowsTargetFramework)\plugins\$(MSBuildProjectName)\</AppPluginFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginOutputFile Include="$(OutDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PluginOutputFile)"
+          DestinationFiles="@(PluginOutputFile->'$(AppPluginFolder)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

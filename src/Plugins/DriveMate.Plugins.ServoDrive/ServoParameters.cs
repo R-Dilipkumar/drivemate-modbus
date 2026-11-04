@@ -6,24 +6,32 @@ namespace DriveMate.Plugins.ServoDrive;
 /// Every setting and live value of the SD-100, a made-up sample servo drive.
 /// It is not based on any real product.
 /// </summary>
-public static class ServoParameters
+internal static class ServoParameters
 {
+    public const int StatusDisabled = 0;
+    public const int StatusRunning = 1;
+    public const int StatusFault = 2;
+
+    public const double RatedSpeedRpm = 3000;
+
     // Settings (holding registers: read and write).
     public static readonly ParameterDefinition Enable = new(
         "enable", "Enable", RegisterArea.Holding, 100, RegisterType.UInt16, 1, "", 0, 1,
-        "1 powers the motor. A fault clears this back to 0.");
+        "1 powers the motor. A fault clears this back to 0.",
+        Kind: SettingKind.Control);
 
     public static readonly ParameterDefinition TargetSpeed = new(
-        "target_speed", "Target speed", RegisterArea.Holding, 101, RegisterType.Int16, 1, "rpm", -3000, 3000,
-        "Speed to run at. Negative runs in reverse.");
+        "target_speed", "Target speed", RegisterArea.Holding, 101, RegisterType.Int16, 1, "rpm", -RatedSpeedRpm, RatedSpeedRpm,
+        "Speed to run at. Negative runs in reverse.",
+        Kind: SettingKind.Control);
 
     public static readonly ParameterDefinition FaultReset = new(
         "fault_reset", "Fault reset", RegisterArea.Holding, 102, RegisterType.UInt16, 1, "", 0, 1,
         "Write 1 to clear a fault. Always reads back as 0, so it is a command rather than a setting.",
-        IsCommand: true);
+        Kind: SettingKind.Command);
 
     public static readonly ParameterDefinition MaxSpeed = new(
-        "max_speed", "Maximum speed", RegisterArea.Holding, 110, RegisterType.UInt16, 1, "rpm", 100, 3000,
+        "max_speed", "Maximum speed", RegisterArea.Holding, 110, RegisterType.UInt16, 1, "rpm", 100, RatedSpeedRpm,
         "The motor never runs faster than this.");
 
     public static readonly ParameterDefinition AccelTime = new(
@@ -41,10 +49,16 @@ public static class ServoParameters
     // Live values (input registers: read only).
     public static readonly ParameterDefinition Status = new(
         "status", "Status", RegisterArea.Input, 0, RegisterType.UInt16, 1, "", 0, 2,
-        "0 = disabled, 1 = running, 2 = fault.");
+        "Whether the drive is disabled, running or faulted.",
+        ValueLabels: new Dictionary<int, string>
+        {
+            [StatusDisabled] = "Disabled",
+            [StatusRunning] = "Running",
+            [StatusFault] = "Fault",
+        });
 
     public static readonly ParameterDefinition ActualSpeed = new(
-        "actual_speed", "Actual speed", RegisterArea.Input, 1, RegisterType.Int16, 1, "rpm", -3000, 3000,
+        "actual_speed", "Actual speed", RegisterArea.Input, 1, RegisterType.Int16, 1, "rpm", -RatedSpeedRpm, RatedSpeedRpm,
         "Measured motor speed.");
 
     public static readonly ParameterDefinition MotorCurrent = new(
@@ -56,8 +70,14 @@ public static class ServoParameters
         "Above 85 °C the drive stops with fault F002.");
 
     public static readonly ParameterDefinition ActiveFault = new(
-        "active_fault", "Active fault", RegisterArea.Input, 4, RegisterType.UInt16, 1, "code", 0, 65535,
-        "0 = none. 2 = F002 (overheating). 4 = F004 (overcurrent).");
+        "active_fault", "Active fault", RegisterArea.Input, 4, RegisterType.UInt16, 1, "", 0, 65535,
+        "The fault that stopped the drive, if any.",
+        ValueLabels: new Dictionary<int, string>
+        {
+            [0] = "None",
+            [2] = "F002 Overheating",
+            [4] = "F004 Overcurrent",
+        });
 
     public static readonly ParameterDefinition Position = new(
         "position", "Position", RegisterArea.Input, 5, RegisterType.Int32, 1, "counts", int.MinValue, int.MaxValue,
