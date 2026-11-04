@@ -67,6 +67,9 @@ if (-not (Get-ChildItem (Join-Path $output 'runtimes\win-x64') -Recurse -Filter 
 }
 
 Copy-Item (Join-Path $root 'LICENSE') $output
+
+# The AI model isn't in the zip, so the script that fetches it must be.
+Copy-Item (Join-Path $PSScriptRoot 'get-model.ps1') $output
 Compress-Archive -Path (Join-Path $output '*') -DestinationPath $zip
 
 $sizeMb = [math]::Round((Get-Item $zip).Length / 1MB, 1)

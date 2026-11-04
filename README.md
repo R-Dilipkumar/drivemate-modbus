@@ -2,6 +2,7 @@
 
 A Windows desktop app for setting up factory devices from a PC: connect over Modbus TCP, change settings safely, watch live values on a graph, save or load a device's setup, and ask an offline helper about the device's manual. Each device type is a separate plugin.
 
+[![Latest release](https://img.shields.io/github/v/release/R-Dilipkumar/drivemate-modbus)](https://github.com/R-Dilipkumar/drivemate-modbus/releases/latest)
 [![Build and test](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml/badge.svg)](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4)
@@ -79,9 +80,14 @@ Here the search can't rule the question out, so it reaches the AI model, and the
 
 ![The Helper tab refusing a question about which motor cable to use](docs/images/13-helper-refused-model.png)
 
-## Status
+## Download
 
-Work in progress. Step 6 of 7 is done, along with the screenshots and demo video from step 7. There is no public download yet, so for now you build it from source.
+1. Download `DriveMate-win-x64.zip` from the [latest release](https://github.com/R-Dilipkumar/drivemate-modbus/releases/latest). It's about 130 MB and includes .NET, so there's nothing else to install. It's made for 64-bit Windows 10 version 2004 or later.
+2. Unzip it and start `simulator\DriveMate.Simulator.exe`.
+3. Start `DriveMate.App.exe`.
+4. For written answers from the helper, also download the 2.4 GB AI model by running `get-model.ps1` from the same folder. See [Offline helper](#offline-helper-1).
+
+The app isn't signed, so Windows may warn you before it runs. The zip has only been run on one Windows 11 PC so far.
 
 ## What works today
 
@@ -116,9 +122,9 @@ Work in progress. Step 6 of 7 is done, along with the screenshots and demo video
 
 ## Try it
 
-You need Windows 10 version 2004 or later, and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Use the [download](#download) above, or run it from source, which needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-Start the simulator in one terminal. It runs the servo drive on port `1502` and the I/O module on port `1503`:
+To run from source, start the simulator in one terminal. It runs the servo drive on port `1502` and the I/O module on port `1503`:
 
 ```bash
 dotnet run --project src/DriveMate.Simulator
@@ -167,11 +173,13 @@ curl http://127.0.0.1:5780/api/faults/summary
 
 ### Offline helper
 
-Without the AI model, the helper still finds and shows the right parts of the manual. To get written answers too, download the model once. It's about 2.4 GB:
+Without the AI model, the helper still finds and shows the right parts of the manual. To get written answers too, download the model once. It's about 2.4 GB, and the script checks the file's hash before using it:
 
 ```bash
 powershell -ExecutionPolicy Bypass -File build/get-model.ps1
 ```
+
+In the zip's folder, the script is `get-model.ps1`, with no `build/`.
 
 Then open the **Helper** tab, with the SD-100 selected, and try these. You don't need to be connected.
 
@@ -367,7 +375,7 @@ powershell -ExecutionPolicy Bypass -File build/record-demo.ps1
 4. Second plugin, to show new device types need no main app changes (done)
 5. Database, fault logs and a small read-only local API (done)
 6. Offline AI helper that answers from a sample manual, with page numbers (done)
-7. Downloadable release (not done), screenshots and a short demo (done)
+7. Downloadable release, screenshots and a short demo (done)
 
 ## License
 
