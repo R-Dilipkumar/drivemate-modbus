@@ -50,6 +50,20 @@ foreach ($name in $pluginNames) {
     if (Test-Path (Join-Path $folder 'DriveMate.Contracts.dll')) {
         throw "$name carries its own DriveMate.Contracts.dll, so the app could not recognise it."
     }
+
+    if (-not (Test-Path (Join-Path $folder 'manual.pdf'))) {
+        throw "The published output is missing the $name manual, so the helper couldn't use it."
+    }
+}
+
+# The AI library brings its files for every platform. This zip is only for 64-bit Windows.
+Get-ChildItem (Join-Path $output 'runtimes') -Directory |
+    Where-Object { $_.Name -ne 'win-x64' } |
+    Remove-Item -Recurse -Force
+
+# The AI model isn't in the zip, but the library that runs it must be.
+if (-not (Get-ChildItem (Join-Path $output 'runtimes\win-x64') -Recurse -Filter 'llama.dll' -ErrorAction SilentlyContinue)) {
+    throw 'The published output is missing the library that runs the AI model.'
 }
 
 Copy-Item (Join-Path $root 'LICENSE') $output

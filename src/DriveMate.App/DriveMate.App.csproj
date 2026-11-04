@@ -18,6 +18,8 @@
     <ProjectReference Include="..\Plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" PrivateAssets="all" />
     <ProjectReference Include="..\DriveMate.Data\DriveMate.Data.csproj" />
     <ProjectReference Include="..\DriveMate.Api\DriveMate.Api.csproj" />
+    <ProjectReference Include="..\DriveMate.Assistant\DriveMate.Assistant.csproj" />
+    <ProjectReference Include="..\DriveMate.Assistant.Llm\DriveMate.Assistant.Llm.csproj" />
   </ItemGroup>
 
   <ItemGroup>

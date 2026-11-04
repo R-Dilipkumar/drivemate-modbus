@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DriveMate.Assistant\DriveMate.Assistant.csproj" />
+    <ProjectReference Include="..\..\src\DriveMate.Assistant.Llm\DriveMate.Assistant.Llm.csproj" />
   </ItemGroup>
 
 </Project>

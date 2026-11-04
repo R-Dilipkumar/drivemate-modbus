@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DriveMate.Api;
+using DriveMate.Assistant;
 using DriveMate.Connection;
 using DriveMate.Contracts;
 using DriveMate.Core;
@@ -97,10 +98,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <param name="history">Null if the history database couldn't open. The app still works without it.</param>
     /// <param name="historyProblem">Why the database couldn't open, to show the person using the app.</param>
-    public MainViewModel(PluginLoadResult plugins, IUserDialogs dialogs, IHistoryStore? history = null, string? historyProblem = null)
+    /// <param name="modelSource">Where the helper finds its AI model. Null means it only shows parts of the manual.</param>
+    public MainViewModel(
+        PluginLoadResult plugins,
+        IUserDialogs dialogs,
+        IHistoryStore? history = null,
+        string? historyProblem = null,
+        IAnswerModelSource? modelSource = null)
     {
         _dialogs = dialogs;
         _history = history;
+        Helper = new HelperViewModel(modelSource ?? new NoModelSource());
         _parameters = new ParameterService(_connection);
         _setups = new SetupService(_parameters);
 
@@ -121,6 +129,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Raised after new values arrive, so the window can redraw its graph.</summary>
     public event EventHandler? GraphDataChanged;
+
+    public HelperViewModel Helper { get; }
 
     public ObservableCollection<IDevicePlugin> Plugins { get; }
 
@@ -157,6 +167,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _session = null;
         _valueHistory.Clear();
         _latestValues.Clear();
+        Helper.UseManualOf(value);
 
         if (value is null)
         {
@@ -650,10 +661,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusIsError = isError;
     }
 
+    private sealed class NoModelSource : IAnswerModelSource
+    {
+        public string Description => "No AI model is set up, so this shows parts of the manual only.";
+
+        public Task<IAnswerModel?> GetModelAsync(CancellationToken cancellationToken) => Task.FromResult<IAnswerModel?>(null);
+    }
+
     public void Dispose()
     {
         _refreshTimer.Stop();
         _connection.Dispose();
+        Helper.Dispose();
 
         if (_apiServer is not null)
         {

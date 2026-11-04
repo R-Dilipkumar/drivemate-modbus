@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using DriveMate.App.ViewModels;
+using DriveMate.Assistant.Llm;
 using DriveMate.Core;
 using DriveMate.Data;
 
@@ -10,6 +11,9 @@ namespace DriveMate.App;
 public partial class MainWindow : Window
 {
     private const string DataFolderVariable = "DRIVEMATE_DATA_FOLDER";
+
+    // Chosen by measuring two models. See "Offline helper" in the README. build/get-model.ps1 fetches it.
+    private const string ModelFileName = "Phi-4-mini-instruct-Q4_K_M.gguf";
 
     private readonly MainViewModel _viewModel;
 
@@ -22,8 +26,10 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
 
         string pluginsFolder = Path.Combine(AppContext.BaseDirectory, "plugins");
-        (IHistoryStore? history, string? historyProblem) = OpenHistory();
-        _viewModel = new MainViewModel(PluginLoader.LoadFrom(pluginsFolder), new WpfDialogs(this), history, historyProblem);
+        string dataFolder = FindDataFolder();
+        (IHistoryStore? history, string? historyProblem) = OpenHistory(dataFolder);
+        var modelSource = new LocalModelSource(Path.Combine(dataFolder, "models", ModelFileName));
+        _viewModel = new MainViewModel(PluginLoader.LoadFrom(pluginsFolder), new WpfDialogs(this), history, historyProblem, modelSource);
         DataContext = _viewModel; // Every {Binding ...} in the XAML reads from this object.
 
         HistoryLocationText.Text = history is SqliteHistoryStore store
@@ -38,12 +44,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>A damaged database shouldn't stop someone working with a device, so the app starts without it.</summary>
-    private static (IHistoryStore? History, string? Problem) OpenHistory()
+    private static (IHistoryStore? History, string? Problem) OpenHistory(string folder)
     {
-        // Tests point this somewhere else, so they don't mix with real history.
-        string folder = Environment.GetEnvironmentVariable(DataFolderVariable)
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DriveMate");
-
         try
         {
             return (new SqliteHistoryStore(Path.Combine(folder, "history.db")), null);
@@ -53,6 +55,11 @@ public partial class MainWindow : Window
             return (null, ex.Message);
         }
     }
+
+    // Tests point this somewhere else, so they don't mix with real history.
+    private static string FindDataFolder() =>
+        Environment.GetEnvironmentVariable(DataFolderVariable)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DriveMate");
 
     private void OnTabChanged(object sender, SelectionChangedEventArgs e)
     {

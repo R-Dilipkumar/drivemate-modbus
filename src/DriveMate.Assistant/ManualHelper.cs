@@ -10,6 +10,17 @@ public interface IAnswerModel
     Task<string> CompleteAsync(string instructions, string question, CancellationToken cancellationToken);
 }
 
+/// <summary>Where the helper gets its AI model. Null means none is installed, which is a normal state.</summary>
+public interface IAnswerModelSource
+{
+    /// <summary>Tells the person using the app about the model, in one sentence.</summary>
+    string Description { get; }
+
+    /// <summary>Loads the model the first time it's needed, because it takes seconds and uses a lot of memory.</summary>
+    /// <exception cref="ModelFailedException">A model file is there, but it wouldn't load.</exception>
+    Task<IAnswerModel?> GetModelAsync(CancellationToken cancellationToken);
+}
+
 public enum HelperOutcome
 {
     /// <summary>An AI answer that passed the checks, with its sources.</summary>
@@ -44,7 +55,9 @@ public sealed partial class ManualHelper
     public const string NotCoveredWord = "NOT_COVERED";
 
     private const int SectionsToUse = 3;
-    private const string SourcesLabel = "SOURCES:";
+
+    // A section is shown as a source if it shares this much of what the best section shares with the answer.
+    private const double SourceShareOfBest = 0.7;
 
     private readonly ManualIndex _index;
     private readonly IAnswerModel? _model;
@@ -73,7 +86,7 @@ public sealed partial class ManualHelper
         {
             return new HelperAnswer(
                 HelperOutcome.PassagesOnly,
-                "No AI model is installed, so here are the closest parts of the manual.",
+                "No AI model is available, so here are the closest parts of the manual.",
                 search.Passages);
         }
 
@@ -81,7 +94,10 @@ public sealed partial class ManualHelper
         string reply;
         try
         {
-            reply = await _model.CompleteAsync(BuildInstructions(sections), question, cancellationToken).ConfigureAwait(false);
+            // A model can't always stop straight away, but the person asking shouldn't have to wait for it.
+            reply = await _model.CompleteAsync(BuildInstructions(sections), question, cancellationToken)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (ModelFailedException ex)
         {
@@ -94,16 +110,17 @@ public sealed partial class ManualHelper
         return CheckReply(reply, question, sections, search.Passages);
     }
 
-    /// <summary>The text the model is given. The numbers let it say which extract it used.</summary>
+    /// <summary>The text the model is given.</summary>
     public static string BuildInstructions(IReadOnlyList<IReadOnlyList<ManualPassage>> sections)
     {
         var text = new StringBuilder();
         text.AppendLine("You answer questions about a device using only the manual extracts below.");
         text.AppendLine("Rules:");
         text.AppendLine("- Use only what the extracts say. Do not use anything else you know.");
-        text.AppendLine($"- If the extracts do not answer the question, reply with only the word {NotCoveredWord}.");
+        text.AppendLine($"- If the extracts say nothing that helps answer the question, reply with only the word {NotCoveredWord}.");
+        text.AppendLine("- A question starting with Is, Does, Do or Can is answered by saying Yes or No and why, when the extracts say what happens.");
+        text.AppendLine("- Answer other questions directly, without starting with Yes or No.");
         text.AppendLine("- Answer in one to three short sentences.");
-        text.AppendLine($"- End with a line such as \"{SourcesLabel} 1, 2\" listing the extracts you used.");
         text.AppendLine();
         for (int i = 0; i < sections.Count; i++)
         {
@@ -126,7 +143,7 @@ public sealed partial class ManualHelper
             return new HelperAnswer(HelperOutcome.NotCovered, "The manual doesn't seem to cover this.", []);
         }
 
-        (string answer, List<int> sourceNumbers) = SplitOffSources(reply, sections.Count);
+        string answer = reply.Trim();
         if (answer.Length == 0)
         {
             return new HelperAnswer(HelperOutcome.PassagesOnly, "The AI gave no answer, so here are the closest parts of the manual.", closestPassages);
@@ -145,29 +162,30 @@ public sealed partial class ManualHelper
                 closestPassages);
         }
 
-        // If the model didn't say which extracts it used, or named ones that don't exist, show all of them.
-        IEnumerable<IReadOnlyList<ManualPassage>> usedSections = sourceNumbers.Count > 0
-            ? sourceNumbers.Select(n => sections[n - 1])
-            : sections;
-        List<ManualPassage> sources = usedSections.Select(s => s[0]).ToList();
-        return new HelperAnswer(HelperOutcome.Answered, answer, sources);
+        return new HelperAnswer(HelperOutcome.Answered, answer, FindSources(answer, sections));
     }
 
-    private static (string Answer, List<int> SourceNumbers) SplitOffSources(string reply, int sectionCount)
+    /// <summary>
+    /// Works out which sections an answer came from by the words they share. The model isn't asked,
+    /// because small models garble citations, and a page shown to the user must be reliable.
+    /// </summary>
+    private static List<ManualPassage> FindSources(string answer, List<IReadOnlyList<ManualPassage>> sections)
     {
-        int labelAt = reply.LastIndexOf(SourcesLabel, StringComparison.OrdinalIgnoreCase);
-        if (labelAt < 0)
-        {
-            return (reply.Trim(), []);
-        }
-
-        List<int> numbers = Number().Matches(reply[(labelAt + SourcesLabel.Length)..])
-            .Select(m => int.TryParse(m.Value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0)
-            .Where(n => n >= 1 && n <= sectionCount)
-            .Distinct()
+        HashSet<string> answerWords = WordsIn(answer);
+        List<(ManualPassage First, int Shared)> scored = sections
+            .Select(s => (First: s[0], Shared: WordsIn(string.Join(' ', s.Select(p => p.Text))).Count(answerWords.Contains)))
+            .OrderByDescending(s => s.Shared)
             .ToList();
-        return (reply[..labelAt].Trim(), numbers);
+
+        int best = scored[0].Shared;
+        return scored
+            .Where(s => s.Shared >= best * SourceShareOfBest)
+            .Select(s => s.First)
+            .ToList();
     }
+
+    private static HashSet<string> WordsIn(string text) =>
+        Word().Matches(text).Select(m => m.Value.ToLowerInvariant()).ToHashSet();
 
     private static HashSet<string> NumbersAndCodes(string text)
     {
@@ -179,8 +197,9 @@ public sealed partial class ManualHelper
     // "1. Let it cool" is a list, not a fact the manual has to contain.
     private static string WithoutListMarkers(string text) => ListMarker().Replace(text, "");
 
-    [GeneratedRegex(@"\d+")]
-    private static partial Regex Number();
+    // Words of three letters or more, so that "the" and "is" don't count as shared.
+    [GeneratedRegex(@"[\p{L}\p{N}]{3,}")]
+    private static partial Regex Word();
 
     // Finds F004, AB-100, 5.5 and 3000. A sentence's final full stop isn't part of a number.
     [GeneratedRegex(@"\b[A-Za-z]+-?\d+\b|\d+(?:\.\d+)?")]

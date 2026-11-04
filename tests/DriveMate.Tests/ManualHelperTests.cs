@@ -45,7 +45,7 @@ public sealed class ManualHelperTests
     [Fact]
     public async Task A_good_answer_comes_with_pages_from_the_pdf()
     {
-        var model = new FakeModel("Make Acceleration time longer.\nSOURCES: 1");
+        var model = new FakeModel("Make Acceleration time longer.");
         HelperAnswer answer = await Ask("How do I fix F004?", model);
 
         Assert.Equal(HelperOutcome.Answered, answer.Outcome);
@@ -66,7 +66,7 @@ public sealed class ManualHelperTests
     [Fact]
     public async Task An_answer_with_a_number_not_in_the_manual_is_dropped()
     {
-        var model = new FakeModel("Set the limit to 42 A.\nSOURCES: 1");
+        var model = new FakeModel("Set the limit to 42 A.");
         HelperAnswer answer = await Ask("How do I fix F004?", model);
 
         Assert.Equal(HelperOutcome.PassagesOnly, answer.Outcome);
@@ -76,16 +76,16 @@ public sealed class ManualHelperTests
     [Fact]
     public async Task An_answer_with_a_code_not_in_the_manual_is_dropped()
     {
-        var model = new FakeModel("This is the same as F005.\nSOURCES: 1");
+        var model = new FakeModel("This is the same as F005.");
         HelperAnswer answer = await Ask("How do I fix F004?", model);
 
         Assert.Equal(HelperOutcome.PassagesOnly, answer.Outcome);
     }
 
     [Theory]
-    [InlineData("The limit is 10 A.\nSOURCES: 1")]
+    [InlineData("The limit is 10 A.")]
     [InlineData("1. Make Acceleration time longer.\n2. Check the limit of 10 A.")]
-    [InlineData("The limit is 10.\nSOURCES: 1")]
+    [InlineData("The limit is 10.")]
     public async Task Numbers_from_the_text_and_list_numbers_are_allowed(string reply)
     {
         HelperAnswer answer = await Ask("How do I fix F004?", new FakeModel(reply));
@@ -96,25 +96,33 @@ public sealed class ManualHelperTests
     [Fact]
     public async Task A_number_the_user_asked_about_may_appear_in_the_answer()
     {
-        HelperAnswer answer = await Ask("How do I fix F004 at 77 A?", new FakeModel("Because 77 A is above the limit.\nSOURCES: 1"));
+        HelperAnswer answer = await Ask("How do I fix F004 at 77 A?", new FakeModel("Because 77 A is above the limit."));
 
         Assert.Equal(HelperOutcome.Answered, answer.Outcome);
     }
 
     [Fact]
-    public async Task Source_numbers_that_do_not_exist_are_ignored()
+    public async Task Pages_are_worked_out_from_the_words_the_answer_shares_with_the_manual()
     {
-        HelperAnswer answer = await Ask("How do I fix F004?", new FakeModel("Make Acceleration time longer.\nSOURCES: 99"));
+        HelperAnswer answer = await Ask("How do I fix F004 and what is the default acceleration time?", new FakeModel("The default is 500 ms."));
 
         Assert.Equal(HelperOutcome.Answered, answer.Outcome);
-        Assert.NotEmpty(answer.Sources);
+        Assert.Equal(4, answer.Sources[0].Page);
+    }
+
+    [Fact]
+    public async Task A_model_can_not_put_a_made_up_page_on_screen()
+    {
+        HelperAnswer answer = await Ask("How do I fix F004?", new FakeModel("Make Acceleration time longer, as on page 99."));
+
+        Assert.Equal(HelperOutcome.PassagesOnly, answer.Outcome);
         Assert.DoesNotContain(answer.Sources, s => s.Page == 99);
     }
 
     [Fact]
     public async Task An_empty_answer_falls_back_to_the_closest_passages()
     {
-        HelperAnswer answer = await Ask("How do I fix F004?", new FakeModel("  \n SOURCES: 1"));
+        HelperAnswer answer = await Ask("How do I fix F004?", new FakeModel("  \n "));
 
         Assert.Equal(HelperOutcome.PassagesOnly, answer.Outcome);
     }
@@ -131,6 +139,20 @@ public sealed class ManualHelperTests
     }
 
     [Fact]
+    public async Task Stopping_returns_at_once_even_if_the_model_can_not_stop_yet()
+    {
+        using var index = new ManualIndex(Passages);
+        var neverFinishes = new TaskCompletionSource<string>();
+        var helper = new ManualHelper(index, new ModelThatIgnoresStop(neverFinishes.Task));
+        using var stop = new CancellationTokenSource();
+
+        Task asking = helper.AskAsync("How do I fix F004?", stop.Token);
+        await stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void The_model_is_given_whole_sections_with_no_page_numbers_to_repeat()
     {
         string instructions = ManualHelper.BuildInstructions([Passages.Take(2).ToList()]);
@@ -144,6 +166,11 @@ public sealed class ManualHelperTests
     {
         using var index = new ManualIndex(Passages);
         return await new ManualHelper(index, model).AskAsync(question, TestContext.Current.CancellationToken);
+    }
+
+    private sealed class ModelThatIgnoresStop(Task<string> reply) : IAnswerModel
+    {
+        public Task<string> CompleteAsync(string instructions, string question, CancellationToken cancellationToken) => reply;
     }
 
     private sealed class FakeModel : IAnswerModel

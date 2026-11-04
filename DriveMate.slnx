@@ -3,6 +3,7 @@
     <Project Path="src/DriveMate.Api/DriveMate.Api.csproj" />
     <Project Path="src/DriveMate.App/DriveMate.App.csproj" />
     <Project Path="src/DriveMate.Assistant/DriveMate.Assistant.csproj" />
+    <Project Path="src/DriveMate.Assistant.Llm/DriveMate.Assistant.Llm.csproj" />
     <Project Path="src/DriveMate.Connection/DriveMate.Connection.csproj" />
     <Project Path="src/DriveMate.Contracts/DriveMate.Contracts.csproj" />
     <Project Path="src/DriveMate.Core/DriveMate.Core.csproj" />
