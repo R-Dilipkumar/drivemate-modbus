@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+
+# Editors
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Test results
+TestResults/
+*.trx
+
+# Local only: session log and job-search notes
+session.md
+notes/
+
+# AI model files are large and never committed
+*.gguf

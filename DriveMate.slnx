@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DriveMate.App/DriveMate.App.csproj" />
+    <Project Path="src/DriveMate.Connection/DriveMate.Connection.csproj" />
+    <Project Path="src/DriveMate.Contracts/DriveMate.Contracts.csproj" />
+    <Project Path="src/DriveMate.Simulator/DriveMate.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/src/Plugins/">
+    <Project Path="src/Plugins/DriveMate.Plugins.ServoDrive/DriveMate.Plugins.ServoDrive.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DriveMate.Tests/DriveMate.Tests.csproj" />
+  </Folder>
+</Solution>
