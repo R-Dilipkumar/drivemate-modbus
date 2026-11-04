@@ -2,6 +2,7 @@
 
 A Windows desktop app for setting up factory devices from a PC: connect over Modbus TCP, change settings safely, watch live values on a graph, and save or load a device's setup. Each device type is a separate plugin.
 
+[![Build and test](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml/badge.svg)](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
@@ -12,7 +13,7 @@ A Windows desktop app for setting up factory devices from a PC: connect over Mod
 
 ## Status
 
-Work in progress. Step 2 of 7 is done. There is no download yet, so for now you build it from source.
+Work in progress. Step 3 of 7 is done. There is no public download yet, so for now you build it from source.
 
 ## What works today
 
@@ -89,7 +90,7 @@ A plugin's XAML may only use its own files or libraries held by the main app. WP
 ## Good to know
 
 - **Simulator only.** The motor model's numbers are chosen to behave sensibly, not to match any real motor.
-- **Same library on both sides.** The app and the simulator both use NModbus, so this doesn't yet prove DriveMate works with other Modbus devices.
+- **Other Modbus software, not other devices.** Tests check the app and simulator against hand-written Modbus bytes and against [FluentModbus](https://github.com/Apollo3zehn/FluentModbus), a separate library. It has never been tested against a physical Modbus device.
 - **No security in Modbus.** Modbus TCP has no login or encryption, so the simulator only listens on your own PC.
 - **Limits are not safety.** The checks here help catch mistakes in a demo. They aren't a safety system.
 - **Plugins are trusted code.** A plugin runs inside the app with the same rights, so only install plugins you trust. A bad plugin file is reported, but a bug in a running plugin can still crash the app.
@@ -100,17 +101,38 @@ A plugin's XAML may only use its own files or libraries held by the main app. WP
 dotnet build
 ```
 
-Run the tests, which include real Modbus exchanges with the simulator over a local socket:
+Run the tests:
 
 ```bash
 dotnet test
 ```
 
+They cover:
+
+- Value conversion, limit checks and read-back.
+- The motor model, including faults.
+- Real Modbus exchanges with the simulator over a local socket.
+- The exact bytes sent and received, checked by hand against the Modbus standard.
+- Working both ways with FluentModbus, a separate library.
+- Plugin loading and plugin screens.
+- Setup files, including damaged and hand-edited ones.
+- The main window's logic, with no window on screen.
+
+Every push runs a [build on GitHub Actions](https://github.com/R-Dilipkumar/drivemate-modbus/actions/workflows/build.yml): build, run all the tests, then build the downloadable zip.
+
+To build that zip yourself:
+
+```bash
+powershell -ExecutionPolicy Bypass -File build/publish.ps1
+```
+
+It creates `artifacts/DriveMate-win-x64.zip`, about 100 MB, with .NET included, so no separate install is needed to run it.
+
 ## Plan
 
 1. Simulated device, connection, reading and changing settings (done)
 2. First plugin, live graph, saving and loading setups (done)
-3. More unit tests and GitHub Actions
+3. More unit tests and GitHub Actions (done)
 4. Second plugin, to show new device types need no main app changes
 5. Database, fault logs and a small read-only local API
 6. Offline AI helper that answers from a sample manual, with page numbers

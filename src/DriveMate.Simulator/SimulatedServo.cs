@@ -60,9 +60,15 @@ public sealed class SimulatedServo
 
     private double _speedRpm;
     private double _currentA;
-    private double _temperatureC = AmbientTemperatureC;
+    private double _temperatureC;
     private double _positionCounts;
     private ushort _activeFault;
+
+    /// <param name="startTemperatureC">Lets a test begin with a hot drive instead of waiting for it to heat up.</param>
+    public SimulatedServo(double startTemperatureC = AmbientTemperatureC)
+    {
+        _temperatureC = startTemperatureC;
+    }
 
     /// <summary>Moves the model forward in time by <paramref name="elapsedSec"/> seconds.</summary>
     public void Step(double elapsedSec)
@@ -169,7 +175,9 @@ public sealed class SimulatedServo
     {
         lock (_lock)
         {
-            int position = (int)Math.Round(_positionCounts);
+            // Going through long keeps the low 32 bits, so the counter wraps past its limit like a
+            // real encoder. Casting straight from double to int gives a meaningless value there.
+            int position = unchecked((int)(long)Math.Round(_positionCounts));
             values = new ushort[count];
             for (int i = 0; i < count; i++)
             {

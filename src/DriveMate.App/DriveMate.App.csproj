@@ -27,4 +27,15 @@
     <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
   </ItemGroup>
 
+  <!-- Plugins aren't references, so publishing wouldn't include them without this. -->
+  <Target Name="CopyPluginsToPublishFolder" AfterTargets="Publish">
+    <ItemGroup>
+      <BuiltPluginFile Include="$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\plugins\**\*" />
+    </ItemGroup>
+    <Error Condition="'@(BuiltPluginFile)' == ''" Text="No plugins were found to publish." />
+    <Copy SourceFiles="@(BuiltPluginFile)"
+          DestinationFiles="@(BuiltPluginFile->'$(PublishDir)plugins\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

@@ -18,6 +18,7 @@ public sealed class SimulatorServer : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _listenTask;
     private readonly Task _clockTask;
+    private bool _disposed;
 
     /// <param name="port">Port to listen on. 0 lets Windows pick a free one, which tests use.</param>
     /// <param name="runClock">False leaves time to the caller, so tests get repeatable results.</param>
@@ -57,6 +58,13 @@ public sealed class SimulatorServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Stopping twice must be harmless, which is the rule for anything disposable in .NET.
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         await _stop.CancelAsync();
         _listener.Stop();
         await _clockTask;

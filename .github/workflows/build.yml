@@ -1,0 +1,44 @@
+# Runs on a clean Windows machine for every push and pull request:
+# build, run all the tests, then build the downloadable zip.
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+# The build only needs to read the code, so it gets no permission to change anything.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # An exact image and exact action versions, so nothing changes under us without a commit.
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7.0.1
+
+      - name: Install the .NET SDK named in global.json
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build in Release mode
+        run: dotnet build -c Release
+
+      - name: Run all tests
+        run: dotnet test -c Release --no-build
+
+      - name: Build the downloadable zip
+        shell: pwsh
+        run: ./build/publish.ps1
+
+      - name: Keep the zip with this build
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: DriveMate-win-x64
+          path: artifacts/DriveMate-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30

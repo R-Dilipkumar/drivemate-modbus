@@ -166,6 +166,34 @@ public sealed class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Many_requests_at_once_each_get_their_own_answer()
+    {
+        await _parameters.WriteAsync(Setting("max_speed"), 2500);
+        await _parameters.WriteAsync(Setting("accel_time"), 800);
+
+        // This is why requests wait their turn: mixed-up replies would swap these values.
+        List<Task<double>> speeds = Enumerable.Range(0, 25).Select(_ => _parameters.ReadAsync(Setting("max_speed"))).ToList();
+        List<Task<double>> times = Enumerable.Range(0, 25).Select(_ => _parameters.ReadAsync(Setting("accel_time"))).ToList();
+        await Task.WhenAll(speeds.Concat(times));
+
+        Assert.All(speeds, s => Assert.Equal(2500, s.Result));
+        Assert.All(times, t => Assert.Equal(800, t.Result));
+    }
+
+    [Fact]
+    public async Task Wrong_unit_id_fails_clearly_instead_of_hanging()
+    {
+        using var connection = new ModbusTcpConnection(timeoutMs: 500);
+        await connection.ConnectAsync(LocalHost, _server.Port, unitId: 5, TestContext.Current.CancellationToken);
+
+        Task<ushort[]> read = connection.ReadRegistersAsync(RegisterArea.Input, 0, 1);
+        Task finished = await Task.WhenAny(read, Task.Delay(5000, TestContext.Current.CancellationToken));
+
+        Assert.Same(read, finished);
+        await Assert.ThrowsAsync<DeviceCommunicationException>(() => read);
+    }
+
+    [Fact]
     public async Task Stopped_device_is_reported_and_the_connection_closes()
     {
         await _server.DisposeAsync();

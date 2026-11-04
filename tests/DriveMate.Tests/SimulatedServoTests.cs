@@ -130,6 +130,48 @@ public class SimulatedServoTests
     }
 
     [Fact]
+    public void Hot_drive_trips_overheating_once_running()
+    {
+        var servo = new SimulatedServo(startTemperatureC: 90);
+        Write(servo, SimulatedServo.EnableAddress, 1);
+
+        RunFor(servo, 0.1);
+
+        Assert.Equal(SimulatedServo.FaultOverheating, Input(servo, SimulatedServo.ActiveFaultAddress));
+    }
+
+    [Fact]
+    public void Temperature_rises_with_current_and_falls_when_stopped()
+    {
+        var servo = new SimulatedServo();
+        Write(servo, SimulatedServo.TargetSpeedAddress, 3000);
+        Write(servo, SimulatedServo.EnableAddress, 1);
+
+        RunFor(servo, 300);
+        ushort hot = Input(servo, SimulatedServo.DriveTemperatureAddress);
+        Write(servo, SimulatedServo.EnableAddress, 0);
+        RunFor(servo, 300);
+        ushort cooled = Input(servo, SimulatedServo.DriveTemperatureAddress);
+
+        Assert.True(hot > 250, $"Expected heating above 25.0 °C, got {hot / 10.0} °C.");
+        Assert.True(cooled < hot, $"Expected cooling from {hot / 10.0} °C, got {cooled / 10.0} °C.");
+    }
+
+    [Fact]
+    public void Position_counter_wraps_past_its_limit_like_a_real_encoder()
+    {
+        var servo = new SimulatedServo();
+        Write(servo, SimulatedServo.TargetSpeedAddress, 3000);
+        Write(servo, SimulatedServo.EnableAddress, 1);
+
+        servo.Step(5000); // 2,500,000,000 counts, which is past the 32-bit limit of 2,147,483,647.
+
+        Assert.Equal(RegisterError.None, servo.TryReadInput(SimulatedServo.PositionHighAddress, 2, out ushort[] registers));
+        int position = (int)(((uint)registers[0] << 16) | registers[1]);
+        Assert.Equal(unchecked((int)2_500_000_000L), position);
+    }
+
+    [Fact]
     public void Multi_register_write_with_one_bad_value_changes_nothing()
     {
         var servo = new SimulatedServo();

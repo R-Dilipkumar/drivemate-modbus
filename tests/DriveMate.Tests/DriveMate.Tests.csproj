@@ -18,10 +18,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="FluentModbus" Version="5.3.2" />
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.2" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\DriveMate.App\DriveMate.App.csproj" />
     <ProjectReference Include="..\..\src\DriveMate.Contracts\DriveMate.Contracts.csproj" />
     <ProjectReference Include="..\..\src\DriveMate.Connection\DriveMate.Connection.csproj" />
     <ProjectReference Include="..\..\src\DriveMate.Core\DriveMate.Core.csproj" />
@@ -30,11 +32,7 @@
 
   <ItemGroup>
     <!-- Builds the plugins, but tests load them at runtime, the same way the app does. -->
-    <ProjectReference Include="..\..\src\Plugins\*\*.csproj"
-                      ReferenceOutputAssembly="false"
-                      Private="false"
-                      ExcludeAssets="all"
-                      PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\Plugins\*\*.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
