@@ -11,9 +11,77 @@ A Windows desktop app for setting up factory devices from a PC: connect over Mod
 > **This is a personal learning project, and it has only ever talked to a simulator.**
 > There is no real factory hardware involved. The SD-100 servo drive and SR-8 remote I/O module are made-up devices that exist only as software in this repo. DriveMate has never been tested on real hardware, and it isn't made for or connected with any real brand.
 
+## See it working
+
+A run through every feature, at real speed (2 min 25 s):
+
+![DriveMate demo: connecting to the simulated servo drive, changing settings, the live graph, a fault, setups, history, the second plugin and the offline helper](docs/demo/drivemate-demo.gif)
+
+[Watch the same run as an MP4 video](docs/demo/drivemate-demo.mp4), which is sharper.
+
+[A script](build/record-demo.ps1) made these by driving the real app from the release zip, against the real simulator. That's why no mouse pointer appears. The screenshots aren't edited, and the video only adds the caption strip. Every value and answer is what the app really produced in that run. The helper gets some questions wrong, and [those are listed below](#what-it-gets-wrong).
+
+### Step by step
+
+**1. The simulator runs the made-up devices.** It's a separate program on the same PC, and the app talks to it over real Modbus TCP:
+
+```text
+DriveMate simulator: made-up devices that exist only as software. No real hardware is involved.
+  SD-100 servo drive:     127.0.0.1:1502, unit ID 1
+  SR-8 remote I/O module: 127.0.0.1:1503, unit ID 1
+```
+
+**2. Connect and change settings.** Each write is read back from the device to confirm it. Here the simulated motor has reached the 1000 rpm it was asked for.
+
+![Settings tab, connected to the simulated SD-100, with writes confirmed and the motor running at 1000 rpm](docs/images/02-settings-running.png)
+
+**3. Watch the live graph.** Motor current spikes each time the motor speeds up, then settles.
+
+![Graph of motor current over the last 60 seconds, with two short spikes](docs/images/03-graph-current.png)
+
+**4. Use the plugin's own screen.** This screen comes from the plugin, not the main app.
+
+![The servo plugin's Drive overview screen, showing Running at 2500 rpm](docs/images/04-plugin-screen.png)
+
+**5. Bad values are refused.** A value outside the limits never gets sent to the device.
+
+![Target speed of 5000 refused as outside the allowed range of -3000 to 3000 rpm](docs/images/05-write-refused.png)
+
+**6. See a fault.** A far too short acceleration time draws too much current in the simulated motor. The drive trips, and the plugin says what to do.
+
+![Drive overview showing fault F004 Overcurrent with advice on fixing it](docs/images/06-fault-f004.png)
+
+**7. Load a saved setup.** The app lists what will change and asks first.
+
+![A dialog asking to apply a setup that changes Current limit from 15 to 7.5 A](docs/images/07-setup-confirm.png)
+
+**8. Check the history.** Faults and setups are kept in a local database, and the optional read-only API can serve them.
+
+![History tab showing the F004 fault, the saved and applied setups, and the local API running](docs/images/08-history.png)
+
+**9. Switch to the second plugin.** The SR-8 has its own screen. Output 1 drives Input 2, and Output 2 makes Analog 2 rise until Input 4 comes on.
+
+![The SR-8 plugin's I/O panel with two outputs and two inputs on](docs/images/09-io-panel.png)
+
+**10. Lose the connection.** After a disconnect, the module's watchdog switches every output off by itself.
+
+![The SR-8 I/O panel showing Watchdog tripped with all outputs off](docs/images/10-io-watchdog.png)
+
+**11. Ask the manual.** The answer comes with its page, and the manual's text sits underneath so you can check it.
+
+![The Helper tab answering how to fix F004, citing page 7 and showing that page's text](docs/images/11-helper-answer.png)
+
+**12. Ask about something that isn't there.** A code the manual never mentions is refused by plain code, before any AI runs.
+
+![The Helper tab refusing a question about fault F099, because the manual doesn't mention it](docs/images/12-helper-refused-code.png)
+
+Here the search can't rule the question out, so it reaches the AI model, and the model says the manual doesn't cover it.
+
+![The Helper tab refusing a question about which motor cable to use](docs/images/13-helper-refused-model.png)
+
 ## Status
 
-Work in progress. Step 6 of 7 is done. There is no public download yet, so for now you build it from source.
+Work in progress. Step 6 of 7 is done, along with the screenshots and demo video from step 7. There is no public download yet, so for now you build it from source.
 
 ## What works today
 
@@ -155,6 +223,7 @@ There are two question sets, both written before any of them was run. The search
 
 - **Only tested on these manuals.** They're short, simple text PDFs that we wrote, and we wrote the questions too. Tables, pictures, columns and real manuals are untested, so these results don't predict how it would do on them.
 - **Scanned manuals can't be read.** The helper says so and doesn't try.
+- **No internet use seen.** The model is a file on your PC. While it answered two questions in the recorded run, the only network address the app used was this PC's own (`127.0.0.1`), checked repeatedly during each answer with `Get-NetTCPConnection`. That's a check on one PC, not a full audit. Downloading the model does need the internet.
 - **Processor only.** This keeps it working on PCs without a suitable graphics card. In one test on the RTX 2050 it took about 2 seconds per answer, but the app doesn't use a graphics card.
 - **Stop.** The screen stops at once, but the model finishes reading the prompt in the background, so the next answer can take longer. It took 27 seconds in one test.
 - **Not a safety tool.** AI answers can be wrong. The helper is only for these made-up devices.
@@ -283,6 +352,12 @@ powershell -ExecutionPolicy Bypass -File build/publish.ps1
 
 It creates `artifacts/DriveMate-win-x64.zip`, about 130 MB, with .NET included, so no separate install is needed to run it. The AI model isn't in the zip.
 
+To make the screenshots and demo video again, after building the zip and downloading the model, and with [ffmpeg](https://ffmpeg.org/) installed:
+
+```bash
+powershell -ExecutionPolicy Bypass -File build/record-demo.ps1
+```
+
 ## Plan
 
 1. Simulated device, connection, reading and changing settings (done)
@@ -291,7 +366,7 @@ It creates `artifacts/DriveMate-win-x64.zip`, about 130 MB, with .NET included, 
 4. Second plugin, to show new device types need no main app changes (done)
 5. Database, fault logs and a small read-only local API (done)
 6. Offline AI helper that answers from a sample manual, with page numbers (done)
-7. Downloadable release, screenshots and a short demo
+7. Downloadable release (not done), screenshots and a short demo (done)
 
 ## License
 
