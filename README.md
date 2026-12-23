@@ -294,7 +294,7 @@ The remote I/O module was added this way, in one commit that changed no files in
 git show --stat --format=%s 50db4b9 -- src/DriveMate.App src/DriveMate.Core src/DriveMate.Connection src/DriveMate.Contracts
 ```
 
-That prints only the commit's title, with no files listed, because it touched none of those folders. Preparing for it took one earlier commit, which made the simulator able to host any device and fixed what happens when you connect to the wrong one. Tests also fail if the main app ever references a plugin or mentions a device type in its source code.
+That prints nothing, because the commit touched none of those folders. (Leave out everything from `--` on to see what it did change.) Preparing for it took one earlier commit, which made the simulator able to host any device and fixed what happens when you connect to the wrong one. Tests also fail if the main app ever references a plugin or mentions a device type in its source code.
 
 ### Rule for plugin screens
 
